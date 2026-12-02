@@ -1,6 +1,6 @@
 {
   "name": "pixel-agent-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Pixel Agent Studio (PAS): headless pixel-art core + MCP tool surface + optional web UI",

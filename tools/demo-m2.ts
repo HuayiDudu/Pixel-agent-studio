@@ -1,18 +1,14 @@
 /**
- * M2 端到端演示：创建 → 获取编辑权 → 连续绘制 → 撤销 → 落盘 → 崩溃恢复。
+ * M2 演示：创建 → 获取编辑权 → 连续绘制 → 撤销。
  *
  * 运行：node --import ./tools/ts-resolve.mjs tools/demo-m2.ts
  *
- * 演示只走公开接口（应用服务 + 持久化适配器），不直接碰内核：
- * 这正是 M3 的 MCP 边界将要接入的那一层。
+ * 本版本不持久化：文档只存在于内存，进程结束时未导出的内容即丢失。
+ * 演示只走公开接口（应用服务），不直接碰内核。
  */
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
 import { rgba, type ActorIdentity } from '@pas/domain'
 import { compositeLayers, hashPixels } from '@pas/kernel'
 import { createDocumentService } from '@pas/application'
-import { FilePersistence, recoverProject } from '@pas/persistence'
 
 const AGENT: ActorIdentity = { kind: 'agent', id: 'demo-agent' }
 
@@ -20,9 +16,7 @@ function hashOf(layers: Parameters<typeof compositeLayers>[0], width: number, he
   return hashPixels(width, height, compositeLayers(layers, width, height))
 }
 
-const root = await mkdtemp(path.join(tmpdir(), 'pas-m2-demo-'))
-const store = new FilePersistence({ root, projectId: 'cabin', fsync: false })
-const service = createDocumentService({ persistence: store })
+const service = createDocumentService()
 
 const created = await service.create({
   operationId: 'op_create',
@@ -39,10 +33,6 @@ const acquired = await service.leases.acquire({
   actor: AGENT,
 })
 console.log(`document ${documentId}: create ok, lease=${acquired.granted ? acquired.lease.state : 'denied'}`)
-
-// 先存一份快照（revision 0），后续命令只进日志——模拟"还没手动保存就崩溃"。
-await service.save(documentId)
-console.log('snapshot saved at revision 0')
 
 const commands: { op: string; payload: Record<string, unknown> }[] = [
   { op: 'op_sky', payload: { tool: 'rect', mode: 'fill', points: [{ x: 0, y: 0 }, { x: 31, y: 12 }], color: '#0d122a' } },
@@ -70,13 +60,7 @@ const undo = await service.submit(
 console.log(`undo      ok=${undo.ok} revision=${undo.revision ?? '-'}`)
 
 const live = service.session(documentId).document
-const liveHash = hashOf(live.layers, live.width, live.height)
-console.log(`\nlive: revision=${live.revision} hash=${liveHash}`)
+console.log(`\nlive: revision=${live.revision} hash=${hashOf(live.layers, live.width, live.height)}`)
+console.log('文档只在内存中：结束进程后未导出的内容会丢失。')
 
-// 模拟崩溃：丢弃内存，只根据磁盘上的快照 + 日志恢复
-const recovered = await recoverProject(store)
-const recoveredHash = hashOf(recovered.document.layers, recovered.document.width, recovered.document.height)
-console.log(`recovered: revision=${recovered.revision} replayed=${recovered.replayedEntries} hash=${recoveredHash}`)
-console.log(`hash match: ${liveHash === recoveredHash}`)
-
-await rm(root, { recursive: true, force: true })
+await service.close(documentId)

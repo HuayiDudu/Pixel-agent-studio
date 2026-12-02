@@ -8,14 +8,14 @@ import { IdempotencyTable, IDEMPOTENCY_LIMIT } from './idempotency.ts'
  * 职责边界：
  * - 持有当前文档值与 revision（唯一递增点）；
  * - 持有历史（逆补丁）与幂等表；
- * - 提供不可变快照入口（深拷贝像素），供观察、持久化与测试使用；
- * - **不做**像素算法（调内核）、不做 I/O（走端口）。
+ * - 提供不可变快照入口（深拷贝像素），供观察、导出与测试使用；
+ * - **不做**像素算法（走内核）、不做 I/O。
+ *
+ * 文档只存在于内存：核心进程结束时未导出的内容即丢失。
  */
 export interface DocumentSessionOptions {
   readonly history?: CommandHistoryOptions
   readonly idempotencyLimit?: number
-  /** 恢复时从已知版本开始；默认取文档自身的 revision。 */
-  readonly persistedRevision?: Revision
 }
 
 export class DocumentSession {
@@ -23,13 +23,11 @@ export class DocumentSession {
   readonly #history: CommandHistory
   readonly #idempotency: IdempotencyTable
   #seq = 0
-  #persistedRevision: Revision
 
   constructor(document: DocumentState, options: DocumentSessionOptions = {}) {
     this.#document = document
     this.#history = new CommandHistory(options.history)
     this.#idempotency = new IdempotencyTable(options.idempotencyLimit ?? IDEMPOTENCY_LIMIT)
-    this.#persistedRevision = options.persistedRevision ?? 0
   }
 
   get document(): DocumentState {
@@ -60,14 +58,6 @@ export class DocumentSession {
     return this.#idempotency
   }
 
-  get persistedRevision(): Revision {
-    return this.#persistedRevision
-  }
-
-  get isDirty(): boolean {
-    return this.#document.revision !== this.#persistedRevision
-  }
-
   nextSeq(): number {
     this.#seq += 1
     return this.#seq
@@ -93,13 +83,9 @@ export class DocumentSession {
     this.#document = document
   }
 
-  /** 深拷贝快照：观察、导出与持久化拿到后不会被后续命令改写（ARC-04）。 */
+  /** 深拷贝快照：观察、导出与测试拿到后不会被子命令改写（ARC-04）。 */
   snapshot(): DocumentState {
     return cloneDocument(this.#document)
-  }
-
-  markPersisted(revision: Revision): void {
-    this.#persistedRevision = revision
   }
 
   rememberHistory(entry: HistoryEntry): void {

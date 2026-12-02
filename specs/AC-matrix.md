@@ -15,17 +15,17 @@
 | AC-01 基础绘画与像素确定性 | 已覆盖 | 内核已知答案与确定性测试；命令层每次成功写入返回新版本、无操作不产生版本；PNG 解码与内核合成哈希一致（`mcp-server/tools.test.ts`） | 浏览器画布与内核的逐位一致性 → M5 |
 | AC-02 多尺度图像与结构关联 | 已覆盖 | `get_observation` 同时返回树与 1×/fit 视图，同一 `documentId + revision`；节点 ID 稳定；最近邻不引入新颜色；超限改用资源链接 | 跨 revision 的"改对象后重新观察"断言 → M5 |
 | AC-03 无视觉输入能力降级 | 部分覆盖 | `visual.mode` 可配置为 `structured-fallback`，观察仍返回树、颜色统计与诊断；`VISUAL_UNSUPPORTED` 已定义 | 真实宿主能力探测（Harness 模型模态）→ M5 |
-| AC-04 无 UI 创建到导出 | 已覆盖 | `smoke-mcp-http.mjs`：create → acquire → 4 条绘制 → observe → export → resources/read → save，全程无浏览器；REST 支持导出到指定目录（实测字节与观察一致） | — |
+| AC-04 无 UI 创建到导出 | 已覆盖 | `smoke-mcp-http.mjs`：create → acquire → 4 条绘制 → observe → export(directory) → resources/read，全程无浏览器；REST 导出同样要求目录（实测字节与观察一致） | — |
 | AC-05 用户接管与交还 | 部分覆盖 | 服务端接管/交还 + Web UI 按钮经 REST 实测（用户接管后 draw 成功、Agent 旧租约失效）；UI 在真实浏览器中的渲染未验证 | 浏览器内交互验证 → M5 |
 | AC-06 用户先绘制、Agent 后修改 | 已覆盖 | 用户经 REST 绘制或上传 PNG 导入（同尺寸/裁剪/整数倍三种策略，实测 64→32 裁剪导入后可继续绘制）；导入像素不产生物体语义；命名对象只能显式创建 | — |
 | AC-07 关闭 UI 后继续运行 | 部分覆盖 | 核心无浏览器依赖，headless 模式可用；UI 关闭只停轮询 | 断线重连与事件补读的浏览器级测试 → M5 |
 | AC-08 宿主退出 | 未开始 | 提交/回滚语义已具备；宿主生命周期未接 | M5 |
 | AC-09 幂等、冲突与超时 | 部分覆盖 | 同 ID 同参重放、同 ID 不同参/不同命令 → `IDEMPOTENT_MISMATCH`、过期版本 → `REVISION_CONFLICT`、并发提交串行化（MCP 层亦实测） | 传输超时后的 `committed: unknown` 查询路径 → M5 |
 | AC-10 撤销与重做 | 已覆盖 | 单命令撤销/重做哈希一致；步骤级撤销按命令倒序、只影响该步骤；结构性撤销不误伤像素 | — |
-| AC-11 崩溃恢复 | 已覆盖 | 快照后重放像素/结构/撤销三类命令哈希一致；日志空洞、快照损坏、缺快照、引用不存在图层 → `RECOVERY_REQUIRED` | 进程级 SIGKILL 注入 → M5 |
-| AC-12 保存失败与快照失败 | 部分覆盖 | 日志写入失败 → `committed:true + STORAGE_WRITE_FAILED`；保存可重试；损坏文件 → `RECOVERY_REQUIRED` | 磁盘满/只读的真实系统注入 → M5 |
+| AC-11 崩溃恢复 | 已移除 | 按需求取消文档持久化：进程结束即丢失未导出内容；不再有快照/日志/恢复路径 | — |
+| AC-12 保存失败与快照失败 | 已移除 | `save_document` 已删除；导出失败返回 `STORAGE_WRITE_FAILED`，不影响内存文档 | 导出目录只读/磁盘满的真实注入 → M5 |
 | AC-13 本地安全边界 | 部分覆盖 | 只绑回环；MCP 与 REST 都要求 token（无 token 401 实测）；资源 URI 白名单；`actor` 不可由 payload 伪造 | Origin / `Sec-Fetch-Site` 校验、凭据不进日志的审计 → M5 |
-| AC-14 通用 MCP 接入 | 已覆盖 | 独立 MCP 客户端（InMemoryTransport）与真实 Streamable HTTP 客户端（`smoke-mcp-http.mjs`）均走通 23 工具；DSH 内 `mcp__pixel__*` 实测绘画、取图、导出、资源读取 | 其他客户端（如 Claude Code）兼容矩阵 → M5 |
+| AC-14 通用 MCP 接入 | 已覆盖 | 独立 MCP 客户端（InMemoryTransport）与真实 Streamable HTTP 客户端（`smoke-mcp-http.mjs`）均走通 21 工具；DSH 内 `mcp__pixel__*` 实测绘画、取图、导出、资源读取 | 其他客户端（如 Claude Code）兼容矩阵 → M5 |
 | AC-15 性能目标 | 未开始 | — | 基准脚本与实测数据 → M5（不得预填数字） |
 | AC-16 合成与导出一致 | 部分覆盖 | 内核合成与独立参考实现逐像素一致；PNG 编码/解码与合成哈希一致；导出字节与观察字节同源 | 浏览器画布渲染的一致性 → M5 |
 
@@ -33,7 +33,7 @@
 
 | 需求组 | 状态 | 说明 |
 | --- | --- | --- |
-| PRD-F-001—006 文档与任务 | 已覆盖 | 创建/打开/保存/关闭；计划与任务中止；`open_document` 走项目恢复；PNG 导入（MCP 资源 + Web 上传） |
+| PRD-F-001—006 文档与任务 | 已覆盖 | 创建/关闭（内存）；计划与任务中止；PNG 导入（MCP 资源 + Web 上传） |
 | PRD-F-010—016 观察与感知 | 已覆盖 | 结构树、多尺度 PNG、资源 URI、增量事件、能力探测（配置注入） |
 | PRD-F-020—025 绘画与编辑 | 已覆盖 | 画笔、橡皮、直线、矩形、椭圆、填充、选区、选区移动、精确换色 |
 | PRD-F-026—028 图层/调色板/语义节点 | 已覆盖 | 命令 + UI 均可用 |

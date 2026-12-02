@@ -13,7 +13,6 @@ const packages = {
   '@pas/domain': 'domain',
   '@pas/kernel': 'kernel',
   '@pas/application': 'application',
-  '@pas/persistence': 'persistence',
   '@pas/projection': 'projection',
   '@pas/mcp-server': 'mcp-server',
   '@pas/core': 'apps/core',

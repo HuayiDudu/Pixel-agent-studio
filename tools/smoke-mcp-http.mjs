@@ -1,8 +1,10 @@
 /**
  * MCP over HTTP 冒烟脚本（真实传输，不经过内存管道）。
  *
- * 用法：PAS_URL=http://127.0.0.1:38127/mcp PAS_TOKEN=... node tools/smoke-mcp-http.mjs
- * 可选：PAS_PNG_OUT=<path> 把导出的 PNG 写盘，便于人工查看。
+ * 用法：
+ *   PAS_URL=http://127.0.0.1:38127/mcp PAS_TOKEN=... PAS_EXPORT_DIR=/tmp/pas-smoke node tools/smoke-mcp-http.mjs
+ *
+ * 本版本不持久化文档：PAS_EXPORT_DIR 是唯一保留画面的方式，必须提供。
  */
 import { writeFile } from 'node:fs/promises'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -10,8 +12,13 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 
 const url = process.env.PAS_URL ?? 'http://127.0.0.1:38127/mcp'
 const token = process.env.PAS_TOKEN ?? ''
+const exportDir = process.env.PAS_EXPORT_DIR ?? ''
 if (!token) {
   console.error('缺少 PAS_TOKEN')
+  process.exit(1)
+}
+if (!exportDir) {
+  console.error('缺少 PAS_EXPORT_DIR（当前版本导出必须给目录）')
   process.exit(1)
 }
 
@@ -57,8 +64,8 @@ for (const view of payload.views) {
   console.log(`  scale=${view.scale} bounds=${JSON.stringify(view.bounds)} bytes=${view.bytes}`)
 }
 
-const exported = await call('export_png', { documentId })
-console.log(`export: ${exported.structuredContent.resourceUri} bytes=${exported.structuredContent.bytes}`)
+const exported = await call('export_png', { documentId, directory: exportDir })
+console.log(`export: ${exported.structuredContent.resourceUri} bytes=${exported.structuredContent.bytes} dir=${exportDir}`)
 
 const resource = await client.readResource({ uri: exported.structuredContent.resourceUri })
 const blob = resource.contents?.[0]?.blob
@@ -68,8 +75,5 @@ if (process.env.PAS_PNG_OUT) {
   console.log(`png written: ${process.env.PAS_PNG_OUT}`)
 }
 
-const saved = await call('save_document', { documentId, operationId: 'smoke_save', baseRevision: 4 })
-console.log(`saved: persistedRevision=${saved.structuredContent.persistedRevision}`)
-
 await client.close()
-console.log('smoke ok')
+console.log('smoke ok（文档仅内存；PNG 已写到 PAS_EXPORT_DIR）')

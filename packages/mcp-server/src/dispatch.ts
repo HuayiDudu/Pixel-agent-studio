@@ -117,10 +117,6 @@ export class ToolDispatcher {
         return this.#capabilities()
       case 'create_document':
         return this.#create(args, actor)
-      case 'open_document':
-        return this.#open(args)
-      case 'save_document':
-        return this.#save(args)
       case 'close_document':
         return this.#close(args)
       case 'get_observation':
@@ -158,50 +154,17 @@ export class ToolDispatcher {
       ? (args.palette as ColorInput[]).map((color) => resolveColor(color))
       : undefined
     const background = args.background === undefined ? undefined : resolveColor(args.background as ColorInput)
-    const hook = this.#options.hooks?.createDocument
-    const created = hook
-      ? await hook({
-          operationId: String(args.operationId),
-          width: Number(args.width),
-          height: Number(args.height),
-          actor,
-          ...(background === undefined ? {} : { background }),
-          ...(palette === undefined ? {} : { palette }),
-          ...(args.layerName === undefined ? {} : { layerName: String(args.layerName) }),
-          ...(args.projectId === undefined ? {} : { projectId: String(args.projectId) }),
-        })
-      : await this.#service.create({
-          operationId: String(args.operationId),
-          width: Number(args.width),
-          height: Number(args.height),
-          actor,
-          ...(background === undefined ? {} : { background }),
-          ...(palette === undefined ? {} : { palette }),
-          ...(args.layerName === undefined ? {} : { layerName: String(args.layerName) }),
-          ...(args.projectId === undefined ? {} : { projectId: String(args.projectId) }),
-        })
-    return success({ ...created })
-  }
-
-  async #open(args: Record<string, unknown>): Promise<ToolCallOutcome> {
-    const hook = this.#options.hooks?.openProject
-    if (!hook) {
-      return failure(new DomainError('INVALID_ARGUMENT', '当前部署未配置项目打开能力'))
-    }
-    const opened = await hook(String(args.projectId))
-    // 契约只声明两个字段：多返回 projectId 会让已缓存的 strict outputSchema 校验失败。
-    return success({ documentId: opened.documentId, revision: opened.revision })
-  }
-
-  async #save(args: Record<string, unknown>): Promise<ToolCallOutcome> {
-    const documentId = String(args.documentId)
-    const saved = await this.#service.save(documentId)
-    const document = this.#service.session(documentId).document
-    return success({
-      documentId,
-      persistedRevision: saved.persistedRevision,
-      ...(document.revision === saved.persistedRevision ? { savedAt: new Date().toISOString() } : {}),
+    // 不持久化：文档直接进服务层内存，关闭核心即丢失。
+    const created = await this.#service.create({
+      operationId: String(args.operationId),
+      width: Number(args.width),
+      height: Number(args.height),
+      actor,
+      ...(background === undefined ? {} : { background }),
+      ...(palette === undefined ? {} : { palette }),
+      ...(args.layerName === undefined ? {} : { layerName: String(args.layerName) }),
     })
+    return success({ ...created })
   }
 
   async #close(args: Record<string, unknown>): Promise<ToolCallOutcome> {
@@ -328,13 +291,11 @@ export class ToolDispatcher {
     const documentId = String(args.documentId)
     const session = this.#service.session(documentId)
     const revision: Revision = args.revision === undefined ? session.revision : Number(args.revision)
-    // 资源 URI 与字节由视图缓存统一生成；落盘是可选钩子，失败不回滚已生成的导出。
-    // 输出严格保持 {documentId, revision, resourceUri, bytes}：MCP 客户端会用连接时缓存的
-    // outputSchema 校验 structuredContent，多返回字段会让老会话里的导出直接失败。
+    // 资源 URI 与字节由视图缓存统一生成；落盘是组合根钩子，写到调用方指定的目录。
     const exported = this.#observation.putExport(documentId, revision)
     const hook = this.#options.hooks?.writeExport
     if (hook !== undefined) {
-      await hook(documentId, revision, exported.png)
+      await hook(documentId, revision, exported.png, String(args.directory))
     }
     return success({
       documentId,

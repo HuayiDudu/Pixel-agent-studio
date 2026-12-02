@@ -12,10 +12,10 @@
 | --- | --- | --- | --- | --- |
 | **L1 MCP 传输** | 连接、会话凭据、请求上下文 | L2 | `INVALID_ARGUMENT`（JSON 结构/协议级）、`INTERNAL_ERROR`（未捕获） | 业务判断、改文档、重写下层错误码 |
 | **L2 协议（契约）** | 无状态（纯 Schema/DTO 描述） | domain 的公开类型 | `INVALID_ARGUMENT`（结构不合规）、`LIMIT_EXCEEDED`（**单次请求体积**的防御上限） | 容量业务判断、幂等/版本/编辑权判断、像素逻辑 |
-| **L3 应用（用例）** | 文档会话、命令队列、幂等表、revision、`EditLease`、计划与任务、历史指针 | L4、L2 的常量 | `DOCUMENT_NOT_FOUND`、`REVISION_CONFLICT`、`LEASE_HELD`、`LEASE_LOST`、`IDEMPOTENT_MISMATCH`、`EVENT_GAP`、`LIMIT_EXCEEDED`（**业务容量**）、`COMMAND_CANCELLED`、`RECOVERY_REQUIRED` | 直接改像素（必须调内核）、直接读写磁盘（必须走适配器） |
+| **L3 应用（用例）** | 文档会话、命令队列、幂等表、revision、`EditLease`、计划与任务、历史指针 | L4、L2 的常量 | `DOCUMENT_NOT_FOUND`、`REVISION_CONFLICT`、`LEASE_HELD`、`LEASE_LOST`、`IDEMPOTENT_MISMATCH`、`EVENT_GAP`、`LIMIT_EXCEEDED`（**业务容量**）、`COMMAND_CANCELLED` | 直接改像素（必须调内核）、直接读写磁盘 |
 | **L4 像素内核** | 像素缓冲与算法，无版本无历史 | L5 | `INVALID_ARGUMENT`（算法参数：空点、非整数、笔尖越界、选区为空） | 知道 `documentId`/`operationId`/`lease`；抛出非 `DomainError` 的异常 |
 | **L5 领域** | 纯值对象与不变量（文档、图层、选区、调色板、语义节点、错误码词表） | 无 | `INVALID_ARGUMENT`、`LIMIT_EXCEEDED` | I/O、时间、随机数、事件、命令信封 |
-| **A1 持久化适配器** | 文件（快照/日志/导出） | L5 序列化 | `STORAGE_WRITE_FAILED`、`RECOVERY_REQUIRED` | 决定业务命令是否合法 |
+| **A1 导出写入（组合根）** | 导出目录下的 PNG 文件 | L5 序列化 | `STORAGE_WRITE_FAILED` | 决定业务命令是否合法、保留文档状态 |
 | **A2 投影适配器** | PNG 编码、缓存、树投影 | L5、L4 只读 | `SNAPSHOT_UNAVAILABLE`、`VISUAL_UNSUPPORTED` | 回滚已提交的像素、声明"模型已看到图" |
 | **A3 宿主适配器** | Harness 能力探测 | L2 | `VISUAL_UNSUPPORTED`（转发） | 修改内核状态、泄漏器私有能力到通用协议 |
 
@@ -40,8 +40,8 @@
 | `COMMAND_CANCELLED` | L3 | 中止且未提交 | 原样转发 | 视任务而定 |
 | `SNAPSHOT_UNAVAILABLE` | A2 | 编码/投影失败 | 由 L3 包装后转发 | 稍后重试观察 |
 | `VISUAL_UNSUPPORTED` | A3 | 宿主不能收图 | 由 L3 包装后转发 | 结构化降级 |
-| `STORAGE_WRITE_FAILED` | A1 | 磁盘失败 | 由 L3 包装后转发 | 保留内存状态 |
-| `RECOVERY_REQUIRED` | A1 | 日志/快照需恢复 | 由 L3 包装后转发 | 先恢复 |
+| `STORAGE_WRITE_FAILED` | A1（导出写入） | 导出目录不可写/磁盘失败 | 由 L3 包装后转发 | 换目录或检查磁盘 |
+| `RECOVERY_REQUIRED` | 当前版本不再产生 | 无持久化/恢复 | — | — |
 | `INTERNAL_ERROR` | L1（兜底） | 未分类异常 | 只能由最外层生成 | 看 `committed` |
 
 ### 四条硬规则

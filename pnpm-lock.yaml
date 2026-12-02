@@ -56,15 +56,6 @@ importers:
         specifier: workspace:*
         version: link:../protocol
 
-  packages/persistence:
-    dependencies:
-      '@pas/application':
-        specifier: workspace:*
-        version: link:../application
-      '@pas/domain':
-        specifier: workspace:*
-        version: link:../domain
-
   packages/projection:
     dependencies:
       '@pas/domain':

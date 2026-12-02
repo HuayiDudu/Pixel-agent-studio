@@ -1,19 +1,20 @@
 import { readFile, stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import path from 'node:path'
-import { DomainError, isDomainError, type ActorIdentity, type MachineError, type Pixel } from '@pas/domain'
+import { DomainError, isDomainError, type ActorIdentity, type MachineError } from '@pas/domain'
 import { decodePng, pixelsToRgbaBase64, renderView } from '@pas/projection'
 import { createMcpHttpHandler } from '@pas/mcp-server'
 import type { CoreConfig } from './config.ts'
-import type { ProjectManager } from './project.ts'
+import type { DocumentManager } from './documents.ts'
 
 /**
  * 本地 HTTP 边界（L1）。
  *
  * - `POST /mcp`：MCP Streamable HTTP（需要 token）；
- * - `/api/*`：给 Web UI 的本地 REST（需要 token，浏览器由页面注入）；
+ * - `/api/*`：给 Web 画布的本地 REST（需要 token，浏览器由页面注入）；
  * - `/`：静态页面。
  *
+ * 不提供项目/保存接口：文档只在内存里，导出必须由调用方给目录。
  * 只绑定回环地址（config 已校验），不提供远程访问。
  */
 
@@ -40,6 +41,8 @@ function statusFor(error: MachineError): number {
       return 400
     case 'LIMIT_EXCEEDED':
       return 413
+    case 'STORAGE_WRITE_FAILED':
+      return 500
     default:
       return 500
   }
@@ -54,11 +57,7 @@ async function readRawBody(req: IncomingMessage): Promise<Buffer> {
 }
 
 async function readBody(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = []
-  for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : (chunk as Buffer))
-  }
-  const text = Buffer.concat(chunks).toString('utf8').trim()
+  const text = (await readRawBody(req)).toString('utf8').trim()
   return text.length === 0 ? undefined : JSON.parse(text)
 }
 
@@ -82,32 +81,14 @@ const CONTENT_TYPES: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
 }
 
-export function createCoreServer(manager: ProjectManager, config: CoreConfig): Server {
+export function createCoreServer(manager: DocumentManager, config: CoreConfig): Server {
   const mcpHandler = createMcpHttpHandler(manager.service, {
     actorId: 'mcp-agent',
     visual: { mode: 'image+structure', supported: true },
     hooks: {
-      openProject: (projectId) => manager.open(projectId),
-      // MCP 创建的文档也必须有独立项目目录，否则会共用 default 并互相覆盖清单。
-      createDocument: async (input) => {
-        const created = await manager.create({
-          operationId: input.operationId,
-          width: input.width,
-          height: input.height,
-          actor: input.actor,
-          ...(input.background === undefined ? {} : { background: input.background as Pixel }),
-          ...(input.palette === undefined ? {} : { paletteColors: input.palette as readonly Pixel[] }),
-          ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
-        })
-        return {
-          documentId: created.documentId,
-          revision: created.revision,
-          width: created.width,
-          height: created.height,
-        }
-      },
-      writeExport: async (documentId, revision, png) => {
-        const file = await manager.writeExport(documentId, revision, png)
+      // 唯一落盘路径：export_png 指定的目录（通常是 Agent 的工作区）。
+      writeExport: async (documentId, revision, png, directory) => {
+        const file = await manager.exportToDirectory(documentId, revision, png, directory)
         return { file }
       },
     },
@@ -143,7 +124,7 @@ export function createCoreServer(manager: ProjectManager, config: CoreConfig): S
 
     if (pathname.startsWith('/api/')) {
       if (!authorized(req, url)) return sendJson(res, 401, { error: 'missing or invalid token' })
-      const handled = await handleApi(req, res, url, manager)
+      const handled = await handleApi(req, res, url, manager, config)
       if (!handled) sendJson(res, 404, { error: `unknown route: ${pathname}` })
       return
     }
@@ -191,33 +172,23 @@ async function handleApi(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
-  manager: ProjectManager,
+  manager: DocumentManager,
+  config: CoreConfig,
 ): Promise<boolean> {
   const method = req.method ?? 'GET'
   const segments = url.pathname.split('/').filter((segment) => segment.length > 0)
   // /api/...
   const [, resource, ...rest] = segments
 
-  // Web UI 用来显示真实的保存位置；不含 token。
+  // Web UI 用来显示运行位置；不暴露 token，也不存在持久化数据路径。
   if (resource === 'info' && method === 'GET') {
     sendJson(res, 200, {
-      dataDir: manager.config.dataDir,
-      projectsDir: manager.config.projectsDir,
-      exportsDir: manager.config.exportsDir,
-      mcpUrl: `http://${manager.config.host}:${manager.config.port}/mcp`,
-      headless: manager.config.headless,
+      cwd: process.cwd(),
+      tokenFile: config.tokenFile,
+      mcpUrl: `http://${config.host}:${config.port}/mcp`,
+      headless: config.headless,
+      persistent: false,
     })
-    return true
-  }
-
-  if (resource === 'projects' && method === 'GET') {
-    sendJson(res, 200, { projects: await manager.listProjects() })
-    return true
-  }
-
-  if (resource === 'projects' && method === 'POST' && rest.length === 2 && rest[1] === 'open') {
-    const opened = await manager.open(rest[0]!)
-    sendJson(res, 200, opened)
     return true
   }
 
@@ -225,7 +196,6 @@ async function handleApi(
     const body = (await readBody(req)) as {
       width?: number
       height?: number
-      projectId?: string
       background?: number
     } | undefined
     if (body === undefined || typeof body.width !== 'number' || typeof body.height !== 'number') {
@@ -235,7 +205,6 @@ async function handleApi(
       width: body.width,
       height: body.height,
       actor: USER,
-      ...(body.projectId === undefined ? {} : { projectId: body.projectId }),
       ...(body.background === undefined ? {} : { background: body.background }),
     })
     sendJson(res, 200, created)
@@ -267,8 +236,6 @@ async function handleApi(
         lease: manager.service.leases.current(documentId),
         plan: manager.service.currentPlan(documentId),
         task: manager.service.currentTask(documentId),
-        persistedRevision: session.persistedRevision,
-        dirty: session.isDirty,
       })
       return true
     }
@@ -368,18 +335,13 @@ async function handleApi(
 
     if (action === 'export' && method === 'POST') {
       const body = (await readBody(req)) as { directory?: string } | undefined
-      const rendered = manager.renderPng(documentId)
       const directory = body?.directory?.trim()
-      const file = directory
-        ? await manager.exportToDirectory(documentId, rendered.revision, rendered.png, directory)
-        : await manager.writeExport(documentId, rendered.revision, rendered.png)
+      if (directory === undefined || directory.length === 0) {
+        throw new DomainError('INVALID_ARGUMENT', '导出需要 directory（PNG 写入目录）')
+      }
+      const rendered = manager.renderPng(documentId)
+      const file = await manager.exportToDirectory(documentId, rendered.revision, rendered.png, directory)
       sendJson(res, 200, { file, revision: rendered.revision, bytes: rendered.png.byteLength })
-      return true
-    }
-
-    if (action === 'save' && method === 'POST') {
-      const saved = await manager.save(documentId)
-      sendJson(res, 200, saved)
       return true
     }
 

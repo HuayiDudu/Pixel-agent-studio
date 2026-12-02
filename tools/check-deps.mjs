@@ -22,10 +22,9 @@ const ALLOWED_WORKSPACE_DEPS = {
   '@pas/kernel': ['@pas/domain'],
   '@pas/protocol': ['@pas/domain'],
   '@pas/application': ['@pas/domain', '@pas/kernel'],
-  '@pas/persistence': ['@pas/domain', '@pas/application'],
   '@pas/projection': ['@pas/domain', '@pas/kernel'],
   '@pas/mcp-server': ['@pas/application', '@pas/domain', '@pas/projection', '@pas/protocol'],
-  '@pas/core': ['@pas/application', '@pas/domain', '@pas/kernel', '@pas/mcp-server', '@pas/persistence', '@pas/projection', '@pas/protocol'],
+  '@pas/core': ['@pas/application', '@pas/domain', '@pas/kernel', '@pas/mcp-server', '@pas/projection', '@pas/protocol'],
   '@pas/web': [],
 }
 
@@ -35,9 +34,7 @@ const FORBIDDEN_EXTERNAL = {
   '@pas/kernel': ['react', 'react-dom', '@modelcontextprotocol/sdk', 'zod', 'node:'],
   '@pas/application': ['react', 'react-dom', '@modelcontextprotocol/sdk', 'node:'],
   '@pas/protocol': ['react', 'react-dom', '@modelcontextprotocol/sdk', 'node:'],
-  // A1 适配器允许 node:*，但仍不得引用 UI 或 MCP 实现。
-  '@pas/persistence': ['react', 'react-dom', '@modelcontextprotocol/sdk'],
-  // A2 投影同样允许 node:*（zlib 编码 PNG）。
+  // A2 投影允许 node:*（zlib 编码 PNG）。
   '@pas/projection': ['react', 'react-dom', '@modelcontextprotocol/sdk'],
   // L1 边界：允许 MCP SDK 与 zod，但不得引用持久化/UI。
   '@pas/mcp-server': ['react', 'react-dom', '@pas/persistence', '@pas/kernel'],

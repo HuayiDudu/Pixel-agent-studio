@@ -12,10 +12,9 @@
       <div class="status">
         <span id="revision" class="pill">rev –</span>
         <span id="lease" class="pill">lease –</span>
-        <span id="saved" class="pill">未保存</span>
+        <span id="memory" class="pill">仅内存</span>
       </div>
       <div class="actions">
-        <button id="save" class="btn">保存</button>
         <button id="takeover" class="btn primary">接管</button>
         <button id="release" class="btn">交还</button>
       </div>
@@ -34,7 +33,6 @@
         <h2>画布</h2>
         <div class="row">
           <button id="create" class="btn small">新建 64×64</button>
-          <button id="open" class="btn small">打开项目</button>
         </div>
         <div class="row">
           <button id="import" class="btn small">导入 PNG</button>
@@ -46,12 +44,12 @@
           <input id="import-file" type="file" accept="image/png" hidden />
         </div>
         <div class="row">
-          <input id="export-dir" class="text-input" placeholder="导出目录（留空=项目 exports）" />
+          <input id="export-dir" class="text-input" placeholder="导出目录（必填）" />
         </div>
         <div class="row">
           <button id="export" class="btn small">导出 PNG</button>
         </div>
-        <p class="hint" id="storage">保存位置：–</p>
+        <p class="hint" id="storage">文档仅内存：关闭核心即丢失，记得导出。</p>
       </aside>
 
       <section class="stage">

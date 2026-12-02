@@ -1,6 +1,6 @@
 {
   "name": "@pas/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Headless core: composition root, MCP endpoint, local REST for the web UI",
@@ -11,7 +11,6 @@
     "@pas/application": "workspace:*",
     "@pas/domain": "workspace:*",
     "@pas/mcp-server": "workspace:*",
-    "@pas/persistence": "workspace:*",
     "@pas/projection": "workspace:*",
     "@pas/protocol": "workspace:*"
   }

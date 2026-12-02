@@ -1,5 +1,7 @@
 # M3 / M4 实现记录：MCP 边界、观察投影与最小 Web 画布
 
+> **2026-12 变更**：文档持久化已移除（`packages/persistence` 删除，`open_document`/`save_document` 下线）。文档只在进程内存；`export_png` 必须给 `directory`，PNG 写到调用方（通常是 Agent 的工作区）。下文保留当时的实现记录，涉及持久化/项目目录的段落仅作历史参考。
+
 本文记录 L1（MCP 传输）、A2（投影）与 M4（最小 Web UI）的落地方式、关键取舍与已知缺口。契约事实见 [mcp-tools-and-contracts.md](mcp-tools-and-contracts.md)，M2 状态见 [m2-state-and-recovery.md](m2-state-and-recovery.md)。
 
 ## 1. 代码落点
@@ -8,7 +10,7 @@
 | --- | --- | --- |
 | A2 投影 | `@pas/projection` | `png.ts`（PNG 编解码）、`view.ts`（多尺度视图 + 缓存）、`tree.ts`（感知树）、`stats.ts`（区域统计） |
 | L1 MCP | `@pas/mcp-server` | `server.ts`（tools/list、tools/call、resources/read、Streamable HTTP）、`dispatch.ts`（工具 → 用例）、`observation.ts`（三类投影组合） |
-| 组合根 | `@pas/core` | `config.ts`、`project.ts`、`http.ts`、`main.ts` |
+| 组合根 | `@pas/core` | `config.ts`、`documents.ts`（内存文档与导出）、`http.ts`、`main.ts` |
 | 最小 Web UI | `@pas/web` | `public/index.html`、`public/app.js`、`public/style.css`（无构建步骤） |
 | DSH 接线 | `dsh-bundle/` | 只做配置的 bundle：插入 `@deepseek-ai/dsh-mcp-client` |
 
@@ -50,10 +52,10 @@
 
 ## 4.6 导出与导入
 
-- **导出到指定目录（用户操作）**：Web 面板填目录 → `POST /api/documents/{id}/export {directory}`；相对路径按**数据目录**解析，绝对路径直接使用，目录不存在会自动创建，文件名带文档 ID、版本与时间戳。留空则写到 `<dataDir>/exports/<projectId>/`。
-- **MCP `export_png` 仍只写项目导出目录**（`<dataDir>/exports/<projectId>/`）：agent 不获得任意写盘能力（安全边界，见 §7）。
+- **导出必须给目录**：Web 面板填目录 → `POST /api/documents/{id}/export {directory}`；相对路径相对核心进程 cwd，绝对路径直接使用，目录不存在会自动创建，文件名带文档 ID、版本与时间戳。留空返回 `INVALID_ARGUMENT`。
+- **MCP `export_png` 同样必填 `directory`**：PNG 写到调用方指定目录（通常是 Agent 的工作区）。这是需求明确授予的写盘能力；§7 里"agent 不获得任意写盘能力"的旧边界已废止。
 - **导入策略**：`POST /api/documents/{id}/import?fit=error|crop|scale-nearest`；Web 面板可选「同尺寸 / 裁剪 / 整数倍放大」，默认 `error`（不猜意图）。导入后是一个普通图层，可继续绘制、撤销。
-- **项目路由**：每个文档独立项目目录（MCP 创建也会分配 `project_*`）。修复前所有 MCP 文档共用 `default`，`manifest.json` 互相覆盖——这是本轮发现的真实缺陷，已修：创建文档时先登记文档→项目映射，再由组合根落盘。
+- **不再有项目目录/持久化**：文档只在内存；升级前"每文档独立项目目录、manifest 互相覆盖"的问题随持久化一起消失。
 
 ## 5. 接入 DeepSeek Harness
 

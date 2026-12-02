@@ -104,18 +104,18 @@ interface CommandResult {
 
 ---
 
-## 3. 23 个 MCP 工具
+## 3. 21 个 MCP 工具
 
-### 3.1 能力与文档（6 个）
+> 当前版本不持久化：`open_document` 与 `save_document` 已移除；`export_png` 必须给 `directory`。
+
+### 3.1 能力与文档（3 个）
 
 | 工具 | kind | 入参 | 出参 | 说明 |
 | --- | --- | --- | --- | --- |
 | `get_capabilities` | read | `{}` | `{protocolVersion, limits, visual:{mode,supported,reason?}, host?}` | 开工前第一调用；`visual.mode = structured-fallback` 时不得声称看过图 |
-| `create_document` | write | `operationId, width, height, background?, palette?, projectId?` | `{documentId, revision, width, height}` | 尺寸 1—512；默认 1 图层 + 16 色板；**没有 baseRevision** |
-| `open_document` | session | `projectId` | `{documentId, revision}` | 打开受管工作区项目；关 UI ≠ 关文档 |
-| `save_document` | write | `documentId, operationId, baseRevision?` | `{documentId, persistedRevision, savedAt?}` | 落盘，返回已持久化版本；保存成功 ≠ 可导出 |
-| `close_document` | session | `documentId, operationId?` | `{documentId, closed}` | 关闭前强制最终保存；核心进程继续运行 |
-| `export_png` | read | `documentId, revision?` | `{documentId, revision, resourceUri, bytes}` | 导出**不产生 revision**，故不需要信封；会写文件 |
+| `create_document` | write | `operationId, width, height, background?, palette?` | `{documentId, revision, width, height}` | 尺寸 1—512；默认 1 图层 + 16 色板；**没有 baseRevision**；只进内存 |
+| `close_document` | session | `documentId, operationId?` | `{documentId, closed}` | 关闭会话并释放内存；关闭后未导出的内容不可恢复 |
+| `export_png` | read | `documentId, revision?, directory` | `{documentId, revision, resourceUri, bytes}` | 导出**不产生 revision**，故不需要信封；把 PNG 写入 `directory`（必填） |
 
 ### 3.2 观察（2 个）
 
@@ -189,7 +189,8 @@ interface CommandResult {
 const envelope: CommandEnvelope<DrawPayload> = {
   documentId, operationId, baseRevision, payload,
 }
-// 执行顺序固定：Schema → 领域 → 幂等 → 编辑权 → baseRevision → 应用 → 投影 → 持久化 → 事件
+// 执行顺序固定：Schema → 领域 → 幂等 → baseRevision → 编辑权 → 应用 → 事件
+// 当前版本没有持久化步骤，也不存在保存/恢复。
 ```
 
 承诺：重复 `operationId` 返回首次结果；`baseRevision` 过期即拒绝；写入必须持有 lease。
@@ -228,7 +229,6 @@ CommandResult{ok:true, committed:true, baseRevision:18, revision:19, changedBoun
 | `plan.changed` | 计划/步骤状态 | `planId, stepId, status` |
 | `task.updated` | 任务开始/进度/中止/失败 | `taskId, status, completedCommands` |
 | `projection.failed` | 图片或投影失败 | `revision, code, retryable` |
-| `persistence.changed` | 保存开始/成功/失败 | `persistedRevision, error?` |
 
 - `seq` 单调递增，**与 `revision` 分离**：一次提交可能产生 0 或 N 条事件（例如投影失败不改变 revision）。
 - `get_events(afterSeq)` 返回 `nextSeq` 与 `hasMore`；游标已被压缩 → `EVENT_GAP`，客户端只做全量替换，**不重放本地未提交输入**。
@@ -261,20 +261,17 @@ CommandResult{ok:true, committed:true, baseRevision:18, revision:19, changedBoun
 
 **已实现（可运行、有测试）**
 
-- 23 个工具的 Schema、`assertUniqueToolNames`、快照测试；
+- 21 个工具的 Schema、`assertUniqueToolNames`、快照测试；
 - 错误码集合与 `normalizeError`；
 - 资源 URI 白名单；
 - 内核全部绘画原语、逆补丁、合成、哈希；
-- L3 命令层：串行队列、revision、幂等表、编辑权（含 D1/D2/D3 空闲释放）、历史与撤销/重做、事件发布（M2）；
-- A1 持久化：原子快照 + 追加日志 + 崩溃恢复，含 `RECOVERY_REQUIRED` 的四种失败路径（M2）。
+- L3 命令层：串行队列、revision、幂等表、编辑权（含 D1/D2/D3 空闲释放）、历史与撤销/重做、事件发布（M2）。
 
 **仅契约、尚未实现**
 
-- MCP 服务、`structuredContent` 封装、图片内容块、`resources/read`（M3）——因此 Agent 现在还**不能**通过 MCP 直接调用这些命令；
-- `get_observation` / `get_events` / `get_capabilities` 的投影实现（M3）；
-- `open_document`、`import_png`、`export_png` 的适配器实现（M3）；
-- 计划与任务命令（`update_plan` / `cancel_task`）与步骤级撤销（M2.5）；
-- `export_png` 归为 read（无版本副作用）但会写文件，若后续要求编辑权则需重新归类。
+- （历史）M3 前 MCP 服务尚未实现，现已完成；
+- `import_png` 只接受内存缓存里的资源 URI；
+- 当前版本不持久化：`open_document` / `save_document` 已删除。
 
 **已解决（2026-12-02 决策）**
 

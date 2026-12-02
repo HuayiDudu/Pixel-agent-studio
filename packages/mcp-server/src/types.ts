@@ -1,27 +1,12 @@
-import type { ActorIdentity } from '@pas/domain'
-
 /**
  * L1 边界可注入的宿主钩子。
  *
- * 这些能力依赖 A1/A2 适配器（项目文件、PNG 导入导出），不应由 L1 直接 import；
- * 组合根（apps/core）负责实现并注入。缺省实现返回明确的"不可用"错误，不假装成功。
+ * 当前版本不持久化文档：创建与观察都在服务层内存里完成，
+ * 唯一需要组合根实现的能力是"把导出的 PNG 写到调用方指定的目录"。
  */
 export interface McpHostHooks {
-  openProject?(projectId: string): Promise<{ documentId: string; revision: number; projectId?: string }>
-  /** 创建文档并落到独立项目目录（组合根实现；缺省时退回服务层的纯内存创建）。 */
-  createDocument?(input: {
-    operationId: string
-    width: number
-    height: number
-    background?: number
-    palette?: readonly number[]
-    layerName?: string
-    projectId?: string
-    actor: ActorIdentity
-  }): Promise<{ documentId: string; revision: number; width: number; height: number }>
-  /** 仅负责把 PNG 落盘；资源 URI 与字节由 L1 的视图缓存统一生成。 */
-  writeExport?(documentId: string, revision: number, png: Uint8Array): Promise<{ file?: string }>
-
+  /** 把 PNG 写到 directory（绝对路径，或相对核心进程 cwd）。返回实际文件路径用于日志。 */
+  writeExport?(documentId: string, revision: number, png: Uint8Array, directory: string): Promise<{ file?: string }>
 }
 
 export interface VisualCapability {

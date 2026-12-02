@@ -15,8 +15,7 @@ import {
   type CommandResult,
 } from './command.ts'
 import { fingerprintPayload } from './idempotency.ts'
-import type { EffectiveChange } from './changes.ts'
-import type { JournalEntry, Clock, EventSink, IdSource, PersistencePort, ApplicationEvent } from './ports.ts'
+import type { Clock, EventSink, IdSource, ApplicationEvent } from './ports.ts'
 import type { HistoryEntry } from './history.ts'
 import { DocumentSession } from './session.ts'
 import { createLeaseManager, type LeaseManagerImpl } from './lease-manager.ts'
@@ -43,7 +42,6 @@ import type { CommandContext, CommandExecution } from './commands/types.ts'
 export interface DocumentServiceOptions {
   readonly clock?: Clock
   readonly ids?: IdSource
-  readonly persistence?: PersistencePort
   readonly events?: EventSink
   readonly registry?: CommandRegistry
   readonly leasePolicy?: LeasePolicyOverride
@@ -57,7 +55,6 @@ export interface CreateDocumentRequest {
   readonly background?: Pixel
   readonly palette?: readonly Pixel[]
   readonly layerName?: string
-  readonly projectId?: string
   readonly actor: ActorIdentity
 }
 
@@ -66,11 +63,6 @@ export interface CreatedDocument {
   readonly revision: number
   readonly width: number
   readonly height: number
-}
-
-export interface SaveResult {
-  readonly documentId: string
-  readonly persistedRevision: number
 }
 
 export interface DocumentService {
@@ -82,14 +74,11 @@ export interface DocumentService {
    */
   submit(command: string, envelope: CommandEnvelope<unknown>, actor: ActorIdentity): Promise<CommandResult>
   create(request: CreateDocumentRequest): Promise<CreatedDocument>
-  /** 注册已存在的文档（恢复流程用）。 */
+  /** 注册已存在的文档（测试或外部组合根使用）。 */
   open(document: DocumentState): DocumentSession
   session(documentId: string): DocumentSession
   has(documentId: string): boolean
-  save(documentId: string): Promise<SaveResult>
   close(documentId: string): Promise<void>
-  /** 项目 id → 文档 id（open_document 与恢复流程用）。 */
-  findByProject(projectId: string): string | undefined
   /** 计划：替换/更新当前计划，并清除任务中止标记。 */
   updatePlan(documentId: string, input: PlanUpdateInput, actor: ActorIdentity): Plan
   currentPlan(documentId: string): Plan | null
@@ -128,24 +117,12 @@ function toMachineError(error: unknown): MachineError {
   return machineError('INTERNAL_ERROR', '未知错误')
 }
 
-/**
- * 持久化失败的归类：端口之外的异常（磁盘满、权限、断电模拟）一律算存储失败，
- * 因为错误归属矩阵规定 STORAGE_WRITE_FAILED 只可能来自存储边界（§2）。
- */
-function toStorageError(error: unknown): MachineError {
-  if (isDomainError(error)) return error.toMachineError()
-  const message = error instanceof Error ? error.message : String(error)
-  return machineError('STORAGE_WRITE_FAILED', message.slice(0, 512))
-}
-
 export function createDocumentService(options: DocumentServiceOptions = {}): DocumentService {
   const clock = options.clock ?? SYSTEM_CLOCK
   const ids = options.ids ?? defaultIdSource()
   const events = options.events
-  const persistence = options.persistence
   const registry = options.registry ?? buildCommandRegistry()
   const sessions = new Map<string, DocumentSession>()
-  const byProject = new Map<string, string>()
   const queues = new Map<string, Promise<unknown>>()
   const plans = new PlanStore()
   const tasks = new TaskStore()
@@ -162,7 +139,7 @@ export function createDocumentService(options: DocumentServiceOptions = {}): Doc
   /**
    * 事件统一出口：先写内存事件日志（get_events 的来源），再转发给订阅者。
    *
-   * 没有事件序号的事件（租约、计划、任务、持久化）在这里分配一个，
+   * 没有事件序号的事件（租约、计划、任务）在这里分配一个，
    * 保证 `afterSeq` 游标对所有事件类型都单调可靠。
    */
   function publish(event: ApplicationEvent): void {
@@ -209,22 +186,6 @@ export function createDocumentService(options: DocumentServiceOptions = {}): Doc
   }
 
   /** 结构性命令的 effect 引用处理器构造的文档；提交后以会话里含新 revision 的最终文档为准。 */
-  function journalChange(execution: CommandExecution, session: DocumentSession): EffectiveChange | undefined {
-    const effect = execution.effect
-    if (effect === null) return undefined
-    return effect.kind === 'document' ? { kind: 'document', document: session.document } : effect
-  }
-
-  async function persistJournal(entry: JournalEntry): Promise<MachineError | null> {
-    if (!persistence) return null
-    try {
-      await persistence.appendJournal(entry)
-      return null
-    } catch (error) {
-      return toStorageError(error)
-    }
-  }
-
   function emitEvents(
     session: DocumentSession,
     seq: number,
@@ -408,8 +369,6 @@ export function createDocumentService(options: DocumentServiceOptions = {}): Doc
     readonly actor: ActorIdentity
     readonly baseRevision: number
     readonly execution: CommandExecution
-    /** 步骤撤销会一次提交多条，日志里的 operationId 需要区分（默认用命令自己的）。 */
-    readonly journalOperationId?: string
     /** 撤销/重做本身不是步骤的工作量，不登记进计划步骤（否则步骤撤销会自我引用）。 */
     readonly registerInPlan?: boolean
   }): Promise<CommandResult> {
@@ -463,23 +422,10 @@ export function createDocumentService(options: DocumentServiceOptions = {}): Doc
       changedBounds: execution.changedBounds,
     })
 
-    // 事件先发：UI 看到的状态与内存一致；持久化失败不回滚。
+    // 事件先发：UI 看到的状态与内存一致。
     emitEvents(session, seq, revision, operationId, actor, execution)
 
-    // 日志：失败不回滚已提交状态，返回 committed:true + STORAGE_WRITE_FAILED（AC-12）。
-    const change = journalChange(execution, session)
-    const storageError = await persistJournal({
-      documentId,
-      seq,
-      revision,
-      operationId: input.journalOperationId ?? operationId,
-      committed: true,
-      actor: actor.kind,
-      tool: commandName,
-      changedBounds: execution.changedBounds,
-      ...(change === undefined ? {} : { change }),
-    })
-    return storageError === null ? result : { ...result, ok: false, error: storageError }
+    return result
   }
 
   /**
@@ -548,21 +494,8 @@ export function createDocumentService(options: DocumentServiceOptions = {}): Doc
           actor,
           baseRevision: session.revision,
           execution,
-          journalOperationId: `${operationId}#${index + 1}`,
           registerInPlan: false,
         })
-        if (!committed.ok) {
-          remaining.push(...ordered.slice(index))
-          return commandFailed({
-            documentId,
-            operationId,
-            committed: true,
-            error: machineError('STORAGE_WRITE_FAILED', '步骤撤销过程中写入日志失败', {
-              completedUndoOperations: completed,
-              remainingUndoOperations: remaining,
-            }),
-          })
-        }
         revision = committed.revision ?? revision
         completed.push(targetOperationId)
       } catch (error) {
@@ -625,9 +558,6 @@ export function createDocumentService(options: DocumentServiceOptions = {}): Doc
         ...(options.historyLimit === undefined ? {} : { history: { limit: options.historyLimit } }),
       })
       sessions.set(documentId, session)
-      if (request.projectId !== undefined) byProject.set(request.projectId, documentId)
-      // 首次落盘由调用方（组合根）负责：只有它知道这个文档属于哪个项目目录。
-      // 服务层在这里 save 会因"文档→项目"映射尚未建立而写进错误的项目。
       return { documentId, revision: session.revision, width: document.width, height: document.height }
     },
 
@@ -645,59 +575,10 @@ export function createDocumentService(options: DocumentServiceOptions = {}): Doc
       return sessions.has(documentId)
     },
 
-    /** 项目 id → 文档 id（open_document / 恢复用）。 */
-    findByProject(projectId: string): string | undefined {
-      return byProject.get(projectId)
-    },
-
-    async save(documentId: string): Promise<SaveResult> {
-      const session = requireSession(documentId)
-      if (!persistence) {
-        throw new DomainError('STORAGE_WRITE_FAILED', '未配置持久化端口')
-      }
-      try {
-        await persistence.saveSnapshot({
-          document: session.snapshot(),
-          revision: session.revision,
-          seq: session.seq,
-        })
-      } catch (error) {
-        const machine = toStorageError(error)
-        publish({
-          type: 'persistence.changed',
-          documentId,
-          persistedRevision: session.persistedRevision,
-          error: machine,
-        })
-        throw new DomainError(machine.code, machine.message, machine.details)
-      }
-      session.markPersisted(session.revision)
-      publish({ type: 'persistence.changed', documentId, persistedRevision: session.revision })
-      return { documentId, persistedRevision: session.revision }
-    },
-
     async close(documentId: string): Promise<void> {
       const session = sessions.get(documentId)
       if (!session) return
       leases.close(documentId)
-      if (persistence && session.isDirty) {
-        try {
-          await persistence.saveSnapshot({
-            document: session.snapshot(),
-            revision: session.revision,
-            seq: session.seq,
-          })
-          session.markPersisted(session.revision)
-        } catch {
-          // 关闭时的最终保存失败：错误通过事件暴露，不阻断关闭。
-          publish({
-            type: 'persistence.changed',
-            documentId,
-            persistedRevision: session.persistedRevision,
-            error: machineError('STORAGE_WRITE_FAILED', '关闭文档时的最终保存失败'),
-          })
-        }
-      }
       session.dispose()
       sessions.delete(documentId)
       queues.delete(documentId)

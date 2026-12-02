@@ -6,9 +6,11 @@ dist/
 coverage/
 *.log
 
-# 本机运行时数据（默认数据目录在仓库外；如果你用 --workspace . 就会落在这里）
+# 旧版本遗留的持久化目录（当前版本不写这些；保留忽略以免误提交）
 projects/
 exports/
+
+# 凭据目录（默认在平台配置目录；用 --data-dir 指到仓库内时才会出现）
 .pas-data/
 .pas-token
 

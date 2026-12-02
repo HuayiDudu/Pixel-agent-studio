@@ -46,24 +46,19 @@ function toast(message) {
 async function boot() {
   state.info = await api('/api/info')
   renderStorage()
-  const { projects } = await api('/api/projects')
-  if (projects.length === 0) {
-    await createDocument()
-    return
-  }
-  await openProject(projects[0].projectId)
+  await createDocument()
 }
 
-/** 显示持久化与导出位置，避免用户不知道文件落在哪里。 */
+/** 显示运行位置与"仅内存"提示：画布不会自动落盘，导出必须给目录。 */
 function renderStorage() {
   const info = state.info
   if (!info) return
   const element = $('storage')
-  element.textContent = `保存于 ${info.dataDir}`
-  element.title = `数据目录：${info.dataDir}\n项目：${info.projectsDir}\n导出：${info.exportsDir}`
+  element.textContent = '文档仅内存：关闭核心即丢失，记得导出。'
+  element.title = `工作目录：${info.cwd}\n凭据文件：${info.tokenFile}\n导出：由「导出目录」决定`
   const input = $('export-dir')
-  input.placeholder = `导出目录（留空= ${info.exportsDir}/<projectId>）`
-  input.title = `相对路径以数据目录为基准：${info.dataDir}`
+  input.placeholder = '导出目录（必填，例如 D:\\art 或 /tmp/art）'
+  input.title = '绝对路径原样使用；相对路径相对核心进程的工作目录'
 }
 
 /** 切换文档：清掉旧文档的事件游标与时间线，避免第一个事件就报 EVENT_GAP。 */
@@ -75,21 +70,13 @@ async function attachDocument(documentId, revision) {
   await refresh()
 }
 
-async function openProject(projectId) {
-  const opened = await api(`/api/projects/${encodeURIComponent(projectId)}/open`, {
-    method: 'POST',
-    body: '{}',
-  })
-  await attachDocument(opened.documentId, opened.revision)
-}
-
 async function createDocument() {
   const created = await api('/api/documents', {
     method: 'POST',
     body: JSON.stringify({ width: 64, height: 64 }),
   })
   await attachDocument(created.documentId, created.revision)
-  toast(`已新建 ${created.width}×${created.height}（项目 ${created.projectId}）`)
+  toast(`已新建 ${created.width}×${created.height}（仅内存）`)
 }
 
 async function refresh() {
@@ -113,8 +100,7 @@ function renderStatus() {
   const element = $('lease')
   element.textContent = label
   element.className = `pill ${lease.holder === 'user' ? 'ok' : lease.state === 'handoff' ? 'warn' : ''}`
-  $('saved').textContent = doc.dirty ? '未保存' : `已保存 rev ${doc.persistedRevision}`
-  $('saved').className = `pill ${doc.dirty ? 'warn' : 'ok'}`
+  $('memory').title = '文档只存在于核心内存；关闭核心即丢失，导出是唯一保留方式'
   $('takeover').disabled = lease.holder === 'user'
   $('release').disabled = lease.holder !== 'user'
 }
@@ -436,8 +422,6 @@ function describeEvent(event) {
       return `计划步骤 ${event.stepId ?? '-'} → ${event.status}`
     case 'task.updated':
       return `任务 ${event.status}（${event.completedCommands} 条命令）`
-    case 'persistence.changed':
-      return event.error ? `保存失败：${event.error.code}` : `已保存 rev ${event.persistedRevision}`
     default:
       return event.type
   }
@@ -450,15 +434,6 @@ function bind() {
     state.color = event.target.value
     renderPalette()
   })
-  $('save').onclick = async () => {
-    try {
-      await api(`/api/documents/${state.documentId}/save`, { method: 'POST', body: '{}' })
-      await refresh()
-      toast('已保存')
-    } catch (error) {
-      toast(`保存失败：${error.message}`)
-    }
-  }
   $('takeover').onclick = () => void ensureLease()
   $('release').onclick = async () => {
     try {
@@ -473,19 +448,6 @@ function bind() {
     }
   }
   $('create').onclick = () => void createDocument()
-  $('open').onclick = async () => {
-    try {
-      const { projects } = await api('/api/projects')
-      if (projects.length === 0) {
-        toast('还没有项目')
-        return
-      }
-      await openProject(projects[0].projectId)
-      toast(`已打开 ${projects[0].projectId}`)
-    } catch (error) {
-      toast(`打开失败：${error.message}`)
-    }
-  }
   $('import').onclick = () => $('import-file').click()
   $('import-file').addEventListener('change', async (event) => {
     const file = event.target.files?.[0]
@@ -511,9 +473,17 @@ function bind() {
 
   $('export').onclick = async () => {
     if (!state.documentId) return
+    const directory = $('export-dir').value.trim()
+    if (directory.length === 0) {
+      toast('请先填写导出目录（通常是你的工作区）')
+      $('export-dir').focus()
+      return
+    }
     try {
-      const body = JSON.stringify({ directory: $('export-dir').value.trim() || undefined })
-      const result = await api(`/api/documents/${state.documentId}/export`, { method: 'POST', body })
+      const result = await api(`/api/documents/${state.documentId}/export`, {
+        method: 'POST',
+        body: JSON.stringify({ directory }),
+      })
       toast(`已导出：${result.file}`)
     } catch (error) {
       toast(`导出失败：${error.message}`)

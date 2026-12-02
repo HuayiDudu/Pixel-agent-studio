@@ -1,5 +1,7 @@
 # M2 状态与恢复：实现记录
 
+> **2026-12 变更**：文件持久化与崩溃恢复已按需求移除。`packages/persistence` 删除，文档只存在于进程内存；核心关闭即丢失，保留画面靠 `export_png(directory)`。下文关于快照/日志/恢复的段落是历史实现记录，不再对应当前代码。
+
 本文记录 M2 落地的**决策、边界与已知缺口**。契约层面的事实见 [mcp-tools-and-contracts.md](mcp-tools-and-contracts.md)，分层与错误归属见 [responsibility-and-errors.md](responsibility-and-errors.md)；本文只回答"代码现在到底怎么做的、为什么"。
 
 代码落点：
@@ -12,7 +14,7 @@
 | 幂等表 | `packages/application/src/idempotency.ts` |
 | 历史 / 逆补丁 | `packages/application/src/history.ts` + `commands/undo.ts` |
 | 命令处理器 | `packages/application/src/commands/{paint,structure,shared}.ts` |
-| 持久化与恢复 | `packages/persistence/src/{codec,file-store,recovery}.ts` |
+| 持久化与恢复 | ~~`packages/persistence`~~（已删除，文档仅内存） |
 
 ---
 

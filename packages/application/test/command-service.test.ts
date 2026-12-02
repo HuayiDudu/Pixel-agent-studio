@@ -7,7 +7,6 @@ import {
   type ApplicationEvent,
   type DocumentService,
   type DocumentServiceOptions,
-  type PersistencePort,
 } from '@pas/application'
 import { AGENT, USER, envelope, fakeClock, sequentialIds } from './helpers.ts'
 
@@ -448,7 +447,7 @@ describe('命令服务：撤销与重做', () => {
   })
 })
 
-describe('命令服务：事件与持久化故障', () => {
+describe('命令服务：事件与关闭', () => {
   it('提交后发出 document.changed，带版本、区域与来源', async () => {
     const context = harness()
     const { documentId } = await openDocument(context)
@@ -461,27 +460,6 @@ describe('命令服务：事件与持久化故障', () => {
       assert.equal(event.operationId, 'op_1')
       assert.deepEqual(event.changedBounds, [{ x: 1, y: 1, width: 1, height: 1 }])
     }
-  })
-
-  it('日志写入失败：committed=true、ok=false、错误为 STORAGE_WRITE_FAILED', async () => {
-    const failing: PersistencePort = {
-      saveSnapshot: async () => undefined,
-      appendJournal: async () => {
-        throw new Error('disk full')
-      },
-      loadLatest: async () => null,
-    }
-    const context = harness({ persistence: failing })
-    const { documentId } = await openDocument(context)
-    const result = await context.service.submit('draw', envelope(documentId, 'op_1', 0, DRAW_RED), AGENT)
-    assert.equal(result.ok, false)
-    assert.equal(result.committed, true)
-    assert.equal(result.error?.code, 'STORAGE_WRITE_FAILED')
-    // 内存状态仍前进，重试同一 operationId 会拿到失败结果（避免重复写像素）
-    assert.equal(document(context, documentId).revision, 1)
-    const replay = await context.service.submit('draw', envelope(documentId, 'op_1', 0, DRAW_RED), AGENT)
-    assert.equal(replay.committed, true)
-    assert.equal(document(context, documentId).revision, 1)
   })
 
   it('租约空闲释放会发出 lease.changed（idle-timeout）', async () => {

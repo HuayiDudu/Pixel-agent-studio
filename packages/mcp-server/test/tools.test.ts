@@ -66,9 +66,10 @@ describe('MCP 工具面', () => {
     await harness.close()
   })
 
-  it('tools/list 暴露 23 个工具，Schema 来自冻结快照', async () => {
+  it('tools/list 暴露 21 个工具，Schema 来自冻结快照', async () => {
     const listed = await harness.client.listTools()
     assert.equal(listed.tools.length, TOOL_NAMES.length)
+    assert.equal(listed.tools.length, 21)
     assert.deepEqual(
       listed.tools.map((tool) => tool.name).sort(),
       [...TOOL_NAMES].sort(),
@@ -89,21 +90,44 @@ describe('MCP 工具面', () => {
     assert.equal((payload.limits as { maxDocumentSize?: number }).maxDocumentSize, 512)
   })
 
-  it('open_document 的 structuredContent 与 outputSchema 一致', async () => {
-    // 组合根的 hook 会多返回 projectId；多出的字段会让 strict outputSchema 校验失败，
-    // 所以工具面必须只回传契约里的两个字段（曾因多返回 projectId 导致 open_document 不可用）。
+  it('export_png 必须带目录，并把目录原样交给组合根钩子', async () => {
+    const calls: { documentId: string; revision: number; directory: string }[] = []
     const withHooks = await createHarness({
       hooks: {
-        openProject: async (projectId) => ({ documentId: 'doc_opened', revision: 7, projectId }),
+        writeExport: async (documentId, revision, _png, directory) => {
+          calls.push({ documentId, revision, directory })
+          return { file: `${directory}/out.png` }
+        },
       },
     })
     try {
-      const result = (await withHooks.client.callTool({
-        name: 'open_document',
-        arguments: { projectId: 'cabin_house' },
+      const created = structured(
+        (await withHooks.client.callTool({
+          name: 'create_document',
+          arguments: { operationId: 'op_create_export', width: 8, height: 8 },
+        })) as ToolResult,
+      )
+      const documentId = String(created.documentId)
+
+      const missing = (await withHooks.client.callTool({
+        name: 'export_png',
+        arguments: { documentId },
       })) as ToolResult
-      assert.equal(result.isError, undefined)
-      assert.deepEqual(structured(result), { documentId: 'doc_opened', revision: 7 })
+      assert.equal(missing.isError, true, '缺少 directory 应当被 Schema 拒绝')
+
+      const exported = (await withHooks.client.callTool({
+        name: 'export_png',
+        arguments: { documentId, directory: '/tmp/pas-out' },
+      })) as ToolResult
+      assert.equal(exported.isError, undefined)
+      const payload = structured(exported)
+      assert.deepEqual(Object.keys(payload).sort(), ['bytes', 'documentId', 'resourceUri', 'revision'])
+      assert.equal(payload.documentId, documentId)
+      assert.equal(payload.revision, 0)
+      assert.ok(Number(payload.bytes) > 0)
+      assert.equal(calls.length, 1)
+      assert.equal(calls[0]?.directory, '/tmp/pas-out')
+      assert.equal(calls[0]?.documentId, documentId)
     } finally {
       await withHooks.close()
     }
@@ -188,7 +212,7 @@ describe('MCP 工具面', () => {
 
     const exported = (await harness.client.callTool({
       name: 'export_png',
-      arguments: { documentId },
+      arguments: { documentId, directory: 'out-dir' },
     })) as ToolResult
     const exportedPayload = structured(exported)
     assert.match(String(exportedPayload.resourceUri), /^pixel-art:\/\/documents\//)
@@ -226,7 +250,10 @@ describe('MCP 工具面', () => {
       },
     })
     const exported = structured(
-      (await harness.client.callTool({ name: 'export_png', arguments: { documentId } })) as ToolResult,
+      (await harness.client.callTool({
+        name: 'export_png',
+        arguments: { documentId, directory: 'out-dir' },
+      })) as ToolResult,
     )
     const imported = (await harness.client.callTool({
       name: 'import_png',

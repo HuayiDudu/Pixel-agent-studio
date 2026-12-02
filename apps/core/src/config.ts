@@ -6,33 +6,25 @@ import { fileURLToPath } from 'node:url'
 import { DEFAULT_MCP_PORT } from '@pas/protocol'
 
 /**
- * 启动配置与磁盘布局。
+ * 启动配置。
  *
- * 所有持久化数据都放在一个可配置的**数据目录**下，默认不写进代码仓库：
+ * 本核心**不持久化文档**：画作只存在于进程内存，进程结束即丢失；
+ * 需要保留画面时调用 `export_png(directory)` 把 PNG 写到指定目录。
+ *
+ * 磁盘上只保留一份本地访问凭据（token），用于 DSH 与 Web 画布认证：
  *
  * ```
- * <dataDir>/                 默认：%LOCALAPPDATA%\PixelAgentStudio（Windows）
- *                            或 $XDG_DATA_HOME/pixel-agent-studio（Linux）
- *                            或 ~/Library/Application Support/PixelAgentStudio（macOS）
- *   .pas-token               本地 Bearer token（0600；首次启动生成）
- *   projects/<projectId>/    manifest.json + snapshots/ + journal/（文档持久化）
- *   exports/<projectId>/     export_png 与 Web「导出」的 PNG
+ * <dataDir>/.pas-token    本地 Bearer token（0600；首次启动生成）
  * ```
  *
- * 覆盖顺序：命令行 > 环境变量 > 平台默认值。
- * - `--data-dir <dir>` / `PAS_DATA_DIR`
- * - `--workspace <dir>` / `PAS_WORKSPACE`：旧参数名，等价于 `--data-dir`
- *
- * 核心只绑定回环地址；token 只保护本机 HTTP 接口，不代表远程访问能力。
+ * 数据目录默认在平台配置目录（不在代码仓库内），可用
+ * `--data-dir` / `PAS_DATA_DIR` 覆盖；`--workspace` / `PAS_WORKSPACE` 是旧别名。
+ * 核心只绑定回环地址；token 只保护本机 HTTP 接口。
  */
 
 export interface CoreConfig {
-  /** 持久化根目录：projects/、exports/、.pas-token 都在它下面。 */
+  /** 凭据目录：只存放 `.pas-token`，不保存任何画作。 */
   readonly dataDir: string
-  /** 每个项目一个子目录。 */
-  readonly projectsDir: string
-  /** 导出 PNG 的根目录（每个项目一个子目录）。 */
-  readonly exportsDir: string
   /** 本地 Bearer token 文件。 */
   readonly tokenFile: string
   readonly host: string
@@ -118,8 +110,6 @@ export function parseConfig(argv: readonly string[] = process.argv.slice(2), env
   const idleTickMs = Number.parseInt(readFlag(argv, 'idle-tick-ms') ?? env.PAS_IDLE_TICK_MS ?? '5000', 10)
   return {
     dataDir,
-    projectsDir: path.join(dataDir, 'projects'),
-    exportsDir: path.join(dataDir, 'exports'),
     tokenFile,
     host,
     port,

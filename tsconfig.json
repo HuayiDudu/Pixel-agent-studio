@@ -20,7 +20,6 @@
       "@pas/domain": ["packages/domain/src/index.ts"],
       "@pas/kernel": ["packages/kernel/src/index.ts"],
       "@pas/application": ["packages/application/src/index.ts"],
-      "@pas/persistence": ["packages/persistence/src/index.ts"],
       "@pas/projection": ["packages/projection/src/index.ts"],
       "@pas/mcp-server": ["packages/mcp-server/src/index.ts"],
       "@pas/protocol": ["packages/protocol/src/index.ts"]

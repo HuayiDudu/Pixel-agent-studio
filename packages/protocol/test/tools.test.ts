@@ -26,8 +26,6 @@ const SNAPSHOT_PATH = path.join(HERE, '__snapshots__', 'tools.v1.json')
 const EXPECTED_TOOL_NAMES = [
   'get_capabilities',
   'create_document',
-  'open_document',
-  'save_document',
   'close_document',
   'get_observation',
   'get_events',

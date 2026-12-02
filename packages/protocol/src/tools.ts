@@ -76,7 +76,6 @@ const eventSchema = z.object({
     'plan.changed',
     'task.updated',
     'projection.failed',
-    'persistence.changed',
   ]),
   operationId: operationIdSchema.optional(),
   actor: z.enum(['user', 'agent', 'system']).optional(),
@@ -147,7 +146,6 @@ export const RAW_TOOLS: readonly ToolDefinition[] = [
       background: colorSchema.optional(),
       palette: z.array(colorSchema).optional().describe('自定义调色板；条目上限由领域层校验'),
       layerName: z.string().min(1).max(MAX_NAME_LENGTH).optional().describe('初始图层名，默认 "Layer 0"'),
-      projectId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
     }),
     output: z.object({
       documentId: documentIdSchema,
@@ -157,33 +155,9 @@ export const RAW_TOOLS: readonly ToolDefinition[] = [
     }),
   },
   {
-    name: 'open_document',
-    title: '打开项目',
-    description: '打开受管工作区里的项目，返回文档 ID 与当前版本。关闭 UI 不等于关闭文档。',
-    kind: 'session',
-    input: z.object({ projectId: z.string().min(1).max(MAX_ID_LENGTH) }),
-    output: z.object({ documentId: documentIdSchema, revision: revisionSchema }),
-  },
-  {
-    name: 'save_document',
-    title: '保存文档',
-    description: '把当前快照与日志写入受管工作区，返回已持久化的版本。',
-    kind: 'write',
-    input: z.object({
-      documentId: documentIdSchema,
-      operationId: operationIdSchema,
-      baseRevision: revisionSchema.optional(),
-    }),
-    output: z.object({
-      documentId: documentIdSchema,
-      persistedRevision: revisionSchema,
-      savedAt: z.string().optional(),
-    }),
-  },
-  {
     name: 'close_document',
     title: '关闭文档',
-    description: '关闭文档会话并释放资源；核心服务继续运行。关闭前强制执行一次保存。',
+    description: '关闭文档会话并释放内存；关闭后未导出的内容不可恢复。核心服务继续运行。',
     kind: 'session',
     input: z.object({ documentId: documentIdSchema, operationId: operationIdSchema.optional() }),
     output: z.object({ documentId: documentIdSchema, closed: z.boolean() }),
@@ -429,11 +403,17 @@ export const RAW_TOOLS: readonly ToolDefinition[] = [
   {
     name: 'export_png',
     title: '导出 PNG',
-    description: '导出当前合成图到受管工作区，返回资源引用。导出成功不代表项目已保存。',
+    description:
+      '把当前合成图写成 PNG 到指定目录（通常是 Agent 的工作区）。本插件不持久化文档：这是保留画面的唯一方式，进程关闭后未导出的内容会丢失。',
     kind: 'read',
     input: z.object({
       documentId: documentIdSchema,
       revision: revisionSchema.optional(),
+      directory: z
+        .string()
+        .min(1)
+        .max(MAX_TEXT_LENGTH)
+        .describe('导出目录；绝对路径原样使用，相对路径相对核心进程的 cwd'),
     }),
     output: z.object({
       documentId: documentIdSchema,

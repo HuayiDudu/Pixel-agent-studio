@@ -8,10 +8,11 @@
 web ─────────────┐
 mcp-server ──────┼──▶ application ──▶ kernel ──▶ domain
 harness-adapter ─┘         │
-                           └──▶ ports（Clock / IdSource / Persistence / Projection / EventSink）
-persistence（A1）──▶ application（实现端口）──▶ domain
+                           └──▶ ports（Clock / IdSource / EventSink）
 protocol ──▶ domain（只读类型；不被 application 反向依赖）
 ```
+
+> 2026-12：`@pas/persistence`（A1）已随文档持久化一起删除；导出写入由组合根 `apps/core` 直接完成。
 
 ## 白名单（`tools/check-deps.mjs`）
 
@@ -20,7 +21,7 @@ protocol ──▶ domain（只读类型；不被 application 反向依赖）
 | `@pas/domain` | 无 | React / DOM / MCP SDK / zod / `node:*` |
 | `@pas/kernel` | `@pas/domain` | React / DOM / MCP SDK / zod / `node:*` |
 | `@pas/application` | `@pas/domain`、`@pas/kernel` | React / DOM / MCP SDK / `node:*` / **`@pas/protocol`** |
-| `@pas/persistence`（A1） | `@pas/domain`、`@pas/application` | React / DOM / MCP SDK（**允许** `node:*`，它就是文件适配器） |
+| `@pas/projection`（A2） | `@pas/domain`、`@pas/kernel` | React / DOM / MCP SDK（**允许** `node:*`，编码 PNG 需要 zlib） |
 | `@pas/protocol` | `@pas/domain` | React / DOM / MCP SDK / `node:*` / **`@pas/application`** / `@pas/kernel` |
 
 `application` 与 `protocol` **互相不可依赖**：

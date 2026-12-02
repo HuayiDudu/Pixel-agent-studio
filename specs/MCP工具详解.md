@@ -1,4 +1,11 @@
-# Pixel Agent Studio · MCP 工具详解（23 个）
+# Pixel Agent Studio · MCP 工具详解（历史版：23 个）
+
+> **2026-12 变更（请先读）**：当前版本只有 **21 个工具**，且**不持久化文档**。
+> - `open_document`、`save_document` 已删除；
+> - `export_png` 的入参新增**必填** `directory`（PNG 写入目录，通常是 Agent 的工作区）；
+> - `create_document` 不再接受 `projectId`；`close_document` 关闭即丢弃内存文档。
+>
+> 本文其余内容（含 23 个工具的目录、`persistence.changed` 事件、保存/打开章节）是升级前的契约记录，仅作历史参考。当前契约以 `packages/protocol/src/tools.ts` 与 [mcp-tools-and-contracts.md](mcp-tools-and-contracts.md) 为准。
 
 > 这份文档只回答一件事：**Agent 面对这 23 个工具时，每个工具归哪个模块、干什么、每个参数是什么意思、什么时候该怎么用。**
 >

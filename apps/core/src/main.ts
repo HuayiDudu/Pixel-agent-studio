@@ -1,28 +1,23 @@
-import { mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import path from 'node:path'
 import { parseConfig, mcpUrl, type CoreConfig } from './config.ts'
-import { ProjectManager } from './project.ts'
+import { DocumentManager } from './documents.ts'
 import { createCoreServer } from './http.ts'
 
 /**
  * 启动入口：`node apps/core/src/main.ts [--data-dir <dir>] [--port 38127] [--headless]`
  *
- * 数据默认写到平台数据目录（见 config.ts），不会污染代码仓库。
- * 关闭浏览器不影响核心；SIGINT 时先关闭文档（触发最终保存）再退出。
+ * 文档只保存在进程内存里：关闭核心后未导出的内容会丢失。
+ * 保留画面的方式是 `export_png(directory)`，写到调用方（通常是 Agent）的工作区。
  */
 
 export interface RunningCore {
   readonly config: CoreConfig
-  readonly manager: ProjectManager
+  readonly manager: DocumentManager
   readonly close: () => Promise<void>
 }
 
 export async function startCore(config: CoreConfig): Promise<RunningCore> {
-  await mkdir(config.dataDir, { recursive: true })
-  await mkdir(config.projectsDir, { recursive: true })
-  await mkdir(config.exportsDir, { recursive: true })
-  const manager = new ProjectManager(config)
+  const manager = new DocumentManager()
   const server = createCoreServer(manager, config)
   const tick = setInterval(() => {
     try {
@@ -45,7 +40,7 @@ export async function startCore(config: CoreConfig): Promise<RunningCore> {
       clearInterval(tick)
       await new Promise<void>((resolve) => server.close(() => resolve()))
       for (const documentId of [...manager.service.documents]) {
-        await manager.service.close(documentId).catch(() => undefined)
+        await manager.close(documentId).catch(() => undefined)
       }
     },
   }
@@ -59,20 +54,15 @@ export async function runCore(config: CoreConfig): Promise<RunningCore> {
   console.log(`  MCP:     ${mcpUrl(config)}`)
   console.log(`  Web:     ${base}/?token=${config.token}`)
   console.log(`  Token:   ${config.token}`)
-  console.log(`  数据目录: ${config.dataDir}`)
-  console.log(`  项目:     ${config.projectsDir}`)
-  console.log(`  导出:     ${config.exportsDir}`)
   console.log(`  凭据文件: ${config.tokenFile}`)
+  console.log('  文档:     仅内存，不落盘；用 export_png(directory) 导出 PNG')
   if (!existsSync(config.webRoot)) {
     console.log(`  ⚠ Web 静态目录不存在：${config.webRoot}（可用 --web-root 指定）`)
   }
   if (config.headless) console.log('  (headless：不提供 Web UI)')
-  if (path.resolve(config.dataDir) === path.resolve(process.cwd())) {
-    console.log('  ⚠ 数据目录就是当前目录：projects/ 与 exports/ 会落在这里，请确保已加入 .gitignore')
-  }
 
   const shutdown = async (): Promise<void> => {
-    console.log('正在关闭…')
+    console.log('正在关闭（内存中的文档会丢失）…')
     await core.close()
     process.exit(0)
   }
