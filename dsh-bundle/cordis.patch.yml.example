@@ -1,0 +1,21 @@
+# 本地连接配置模板 —— 不要直接安装这个文件。
+#
+# `pnpm setup` 会读取数据目录里的 token 与端口，生成真正的 cordis.patch.yml。
+# 生成物含本机 Bearer token，已被 .gitignore 排除，不会进入版本库。
+#
+# 手动安装步骤见仓库根目录 README 的「接入 DeepSeek Harness」一节。
+- insert:
+    - id: pas-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: pixel
+        transport: streamable-http
+        url: __PAS_MCP_URL__
+        headers:
+          Authorization: 'Bearer __PAS_TOKEN__'
+        # 核心没启动时不要让整条插件行激活失败：DSH 正常启动，核心起来后自动重连。
+        failOnStartupError: false
+        startupTimeoutMs: 10000
+        toolCallTimeoutMs: 60000
+        reconnect:
+          enabled: true

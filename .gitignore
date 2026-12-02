@@ -8,8 +8,8 @@ coverage/
 
 # 本机运行时数据（默认数据目录在仓库外；如果你用 --workspace . 就会落在这里）
 projects/
+exports/
 .pas-data/
-.exports/
 .pas-token
 
 # 生成的本地 bundle 补丁（含 Bearer token，绝不入库）

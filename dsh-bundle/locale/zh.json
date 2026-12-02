@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "像素画工作室",
-    "description": "连接本机的 Pixel Agent Studio 核心，让 Agent 用确定性工具绘制像素画，并把画布以 PNG 视图取回来检查。",
-    "detail": "docs/DETAIL.md"
+    "description": "用 23 个确定性 MCP 工具绘制像素画，并把画布以 PNG 视图返回。需要先用 pnpm start 启动本机核心（127.0.0.1:38127），并先运行 pnpm setup 生成连接配置。文档、快照与 PNG 导出都保存在启动日志打印的数据目录里，不在插件目录内。"
   }
 }

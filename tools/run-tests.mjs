@@ -1,5 +1,5 @@
 /**
- * 测试入口：收集 packages 下各包 test 目录里的 .test.ts，交给 node:test 运行。
+ * 测试入口：收集 packages/* / apps/* 下各包的 test 目录里的 .test.ts，交给 node:test 运行。
  *
  * 不用 vitest 的原因：本机沙箱禁止子进程通过管道捕获输出，vite 的 esbuild 服务
  * spawn 即 EPERM；node:test 不需要任何子进程，测试在隔离环境里也能跑。
@@ -23,16 +23,18 @@ function collect(dir, out) {
   return out
 }
 
-const roots = readdirSync('packages', { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => path.join('packages', entry.name, 'test'))
-  .filter((dir) => {
-    try {
-      return statSync(dir).isDirectory()
-    } catch {
-      return false
-    }
-  })
+const roots = ['packages', 'apps'].flatMap((group) =>
+  readdirSync(group, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(group, entry.name, 'test'))
+    .filter((dir) => {
+      try {
+        return statSync(dir).isDirectory()
+      } catch {
+        return false
+      }
+    }),
+)
 
 const files = roots.flatMap((dir) => collect(dir, []))
 if (files.length === 0) {

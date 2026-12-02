@@ -1,15 +1,11 @@
 {
   "name": "@pas/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Headless core: composition root, MCP endpoint, local REST for the web UI",
   "exports": {
     ".": "./src/index.ts"
-  },
-  "main": "./src/main.ts",
-  "bin": {
-    "pas": "./src/main.ts"
   },
   "dependencies": {
     "@pas/application": "workspace:*",

@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "Pixel art studio",
-    "description": "Connects the local Pixel Agent Studio core so the agent can draw pixel art with deterministic tools and observe the canvas as PNG views.",
-    "detail": "docs/DETAIL.md"
+    "description": "Draws pixel art with 23 deterministic MCP tools and returns the canvas as PNG views. Requires the local Pixel Agent Studio core started with pnpm start (127.0.0.1:38127); run pnpm setup first to write the connection file. Documents, snapshots and PNG exports are stored in the data directory printed at startup, never inside the plugin folder."
   }
 }

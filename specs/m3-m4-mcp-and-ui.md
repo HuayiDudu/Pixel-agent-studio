@@ -32,13 +32,13 @@
 
 - 图片以 MCP `image/png` 内容块内联；超出 `MAX_INLINE_IMAGE_BYTES` 或 `inlineImages=false` 时只给 `resourceUri` 并在 `views[].inlineOmitted` 说明原因。
 - `resources/read` 只接受 `pixel-art://documents/{id}/revisions/{rev}/(views|exports)/{key}`；缓存里没有该版本 → `SNAPSHOT_UNAVAILABLE`，不猜测重建。
-- 导出与观察共用同一份 1× 缓存：`export_png` 返回 URI，随后 `resources/read` 拿到的字节与观察一致；落盘是可选钩子（`projects/<id>/exports/`）。
+- 导出与观察共用同一份 1× 缓存：`export_png` 返回 URI，随后 `resources/read` 拿到的字节与观察一致；落盘是可选钩子（`<dataDir>/exports/<projectId>/`）。
 
 ## 4. 最小 Web 画布（M4）
 
 - 纯静态 HTML/JS/CSS，由核心的 `GET /` 直接提供，**不需要 vite/esbuild**（本机沙箱起不了打包器）。
 - 页面能做的事：查看画布（1× PNG + `image-rendering: pixelated` 放大）、画笔/橡皮/直线/矩形/椭圆/填充、笔尖与描边模式、取色、图层增删选显隐、调色板选色、接管/交还编辑权、保存、计划步骤、事件时间线、每 1.5s 检测 Agent 改动并刷新。
-- 认证：核心把 token 注入 `index.html`（`__PAS_TOKEN__`），页面用 `Authorization: Bearer` 调 `/api/*`；URL 里的 token 只用于首次打开页面。
+- 认证：核心把 token 注入 `index.html` 的 `window.__PAS_TOKEN__`（占位符是 `__PAS_TOKEN_VALUE__`，避免误替换变量名），页面用 `Authorization: Bearer` 调 `/api/*`；URL 里的 token 只用于首次打开页面。
 - UI 不维护权威状态：每次提交后按返回的 revision 重新拉状态与 PNG；检测到 Agent 改动时只做全量刷新，不重放本地未提交输入。
 
 ## 4.5 PNG 导入
@@ -50,14 +50,14 @@
 
 ## 4.6 导出与导入
 
-- **导出到指定目录（用户操作）**：Web 面板填目录 → `POST /api/documents/{id}/export {directory}`；相对路径按工作区解析，绝对路径直接使用，目录不存在会自动创建，文件名带文档 ID、版本与时间戳。留空则写到 `projects/<projectId>/exports/`。
-- **MCP `export_png` 仍只写项目 `exports/`**：agent 不获得任意写盘能力（安全边界，见 §7）。
+- **导出到指定目录（用户操作）**：Web 面板填目录 → `POST /api/documents/{id}/export {directory}`；相对路径按**数据目录**解析，绝对路径直接使用，目录不存在会自动创建，文件名带文档 ID、版本与时间戳。留空则写到 `<dataDir>/exports/<projectId>/`。
+- **MCP `export_png` 仍只写项目导出目录**（`<dataDir>/exports/<projectId>/`）：agent 不获得任意写盘能力（安全边界，见 §7）。
 - **导入策略**：`POST /api/documents/{id}/import?fit=error|crop|scale-nearest`；Web 面板可选「同尺寸 / 裁剪 / 整数倍放大」，默认 `error`（不猜意图）。导入后是一个普通图层，可继续绘制、撤销。
 - **项目路由**：每个文档独立项目目录（MCP 创建也会分配 `project_*`）。修复前所有 MCP 文档共用 `default`，`manifest.json` 互相覆盖——这是本轮发现的真实缺陷，已修：创建文档时先登记文档→项目映射，再由组合根落盘。
 
 ## 5. 接入 DeepSeek Harness
 
-`dsh-bundle/` 是**只做配置**的 bundle：
+`dsh-bundle/` 是**只做配置**的 bundle。仓库只提交模板 `cordis.patch.yml.example`，`pnpm start` / `pnpm setup` 用当前数据目录里的 token 与端口生成真正的 `cordis.patch.yml`（gitignore）：
 
 ```yaml
 - insert:
@@ -68,11 +68,12 @@
         transport: streamable-http
         url: http://127.0.0.1:38127/mcp
         headers: { Authorization: 'Bearer <token>' }
-        failOnStartupError: true
+        failOnStartupError: false
+        startupTimeoutMs: 10000
         toolCallTimeoutMs: 60000
 ```
 
-token 存在仓库根的 `.pas-token`（gitignore），核心启动时读取；bundle 里写的是同一个值。**换 token 必须同时改这两处**（或用 `PAS_TOKEN` 环境变量同时提供给核心与 bundle）。
+token 存在 `<dataDir>/.pas-token`（默认在平台数据目录，不在仓库里），核心启动时读取；生成器写入同一个值，因此不需要手工同步。**换端口或数据目录后重启 DSH** 才会读取新的补丁。
 
 安装后 23 个工具以 `mcp__pixel__*` 出现，`pixel` 也在 MCP 资源服务器列表里。
 
@@ -91,6 +92,6 @@ token 存在仓库根的 `.pas-token`（gitignore），核心启动时读取；b
 | 无 MCP 资源订阅 | 事件靠轮询，UI 有 1.5s 延迟 | 首版接受 |
 | 浏览器渲染未做视觉验证 | 本机无浏览器自动化；页面/JS 与 API 已通过 HTTP 验证 | 有浏览器时补 Playwright 或人工确认 |
 | 计划/任务不持久化 | 核心重启后计划清空 | 与幂等表一起处理 |
-| token 写在 bundle 配置里 | 换 token 需要同步两处 | 改为读取环境变量或凭据服务 |
+| token 由本地生成器写入 bundle 补丁 | 补丁含本机凭据，不能提交；换端口/目录后需要重启 DSH | 后续可用 `!!js`/凭据服务消除本地补丁 |
 | Origin 校验未实现 | 本机回环 + token 已挡住跨站写请求的主要路径 | M5 补 `Origin`/`Sec-Fetch-Site` 检查 |
 | 性能未实测 | AC-15 仍是设计目标 | M5 |

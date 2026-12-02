@@ -30,6 +30,8 @@
     "packages/*/src/**/*.ts",
     "packages/*/test/**/*.ts",
     "apps/*/src/**/*.ts",
+    "apps/*/test/**/*.ts",
+    "tools/**/*.ts",
     "tools/**/*.mjs"
   ]
 }

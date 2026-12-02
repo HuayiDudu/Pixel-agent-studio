@@ -2,7 +2,7 @@
 
 const TOKEN = window.__PAS_TOKEN__ ?? ''
 const api = async (path, options = {}) => {
-  const headers = { authorization: Bearer  }
+  const headers = { authorization: `Bearer ${TOKEN}` }
   if (options.body !== undefined) headers['content-type'] = 'application/json'
   const response = await fetch(path, { ...options, headers })
   const text = await response.text()
@@ -18,6 +18,7 @@ const state = {
   documentId: null,
   revision: 0,
   doc: null,
+  info: null,
   tool: 'brush',
   color: '#ffcd75',
   size: 1,
@@ -43,28 +44,52 @@ function toast(message) {
 /* ---------------------------------------------------------------- 文档 */
 
 async function boot() {
+  state.info = await api('/api/info')
+  renderStorage()
   const { projects } = await api('/api/projects')
   if (projects.length === 0) {
     await createDocument()
     return
   }
-  const opened = await api(`/api/projects/${encodeURIComponent(projects[0].projectId)}/open`, {
+  await openProject(projects[0].projectId)
+}
+
+/** 显示持久化与导出位置，避免用户不知道文件落在哪里。 */
+function renderStorage() {
+  const info = state.info
+  if (!info) return
+  const element = $('storage')
+  element.textContent = `保存于 ${info.dataDir}`
+  element.title = `数据目录：${info.dataDir}\n项目：${info.projectsDir}\n导出：${info.exportsDir}`
+  const input = $('export-dir')
+  input.placeholder = `导出目录（留空= ${info.exportsDir}/<projectId>）`
+  input.title = `相对路径以数据目录为基准：${info.dataDir}`
+}
+
+/** 切换文档：清掉旧文档的事件游标与时间线，避免第一个事件就报 EVENT_GAP。 */
+async function attachDocument(documentId, revision) {
+  state.documentId = documentId
+  state.revision = revision
+  state.lastSeq = 0
+  $('timeline').innerHTML = ''
+  await refresh()
+}
+
+async function openProject(projectId) {
+  const opened = await api(`/api/projects/${encodeURIComponent(projectId)}/open`, {
     method: 'POST',
     body: '{}',
   })
-  state.documentId = opened.documentId
-  state.revision = opened.revision
-  await refresh()
+  await attachDocument(opened.documentId, opened.revision)
 }
 
 async function createDocument() {
   const created = await api('/api/documents', {
     method: 'POST',
-    body: JSON.stringify({ width: 64, height: 64, projectId: `project_${Date.now().toString(36)}` }),
+    body: JSON.stringify({ width: 64, height: 64 }),
   })
-  state.documentId = created.documentId
-  state.revision = created.revision
-  await refresh()
+  await attachDocument(created.documentId, created.revision)
+  toast(`已新建 ${created.width}×${created.height}（项目 ${created.projectId}）`)
 }
 
 async function refresh() {
@@ -204,7 +229,7 @@ function attachPointer() {
       return
     }
     if (!(await ensureLease())) return
-    state.pointer = { from: point, points: [point], button: event.button }
+    state.pointer = { from: point, points: [point] }
     previewShape(point, point)
   })
   canvas.addEventListener('pointermove', (event) => {
@@ -455,14 +480,8 @@ function bind() {
         toast('还没有项目')
         return
       }
-      const opened = await api(`/api/projects/${encodeURIComponent(projects[0].projectId)}/open`, {
-        method: 'POST',
-        body: '{}',
-      })
-      state.documentId = opened.documentId
-      state.revision = opened.revision
-      await refresh()
-      toast(`已打开 ${opened.projectId}`)
+      await openProject(projects[0].projectId)
+      toast(`已打开 ${projects[0].projectId}`)
     } catch (error) {
       toast(`打开失败：${error.message}`)
     }

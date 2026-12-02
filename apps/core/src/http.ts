@@ -1,10 +1,8 @@
 import { readFile, stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import path from 'node:path'
-import { isDomainError, type ActorIdentity } from '@pas/domain'
-import type { MachineError } from '@pas/domain'
+import { DomainError, isDomainError, type ActorIdentity, type MachineError, type Pixel } from '@pas/domain'
 import { decodePng, pixelsToRgbaBase64, renderView } from '@pas/projection'
-import type { Pixel } from '@pas/domain'
 import { createMcpHttpHandler } from '@pas/mcp-server'
 import type { CoreConfig } from './config.ts'
 import type { ProjectManager } from './project.ts'
@@ -161,10 +159,11 @@ export function createCoreServer(manager: ProjectManager, config: CoreConfig): S
   })
 }
 
-async function serveStatic(res: ServerResponse, root: string, relative: string, token: string): Promise<void> {
-  const safe = path.normalize(relative).replace(/^([.][.][/\\])+/, '')
-  const file = path.join(root, safe)
-  if (!file.startsWith(path.resolve(root))) {
+async function serveStatic(res: ServerResponse, rootDir: string, relative: string, token: string): Promise<void> {
+  const root = path.resolve(rootDir)
+  const file = path.resolve(root, relative)
+  // 只允许 root 以内的文件：resolve 之后再比较，避免 `..`、盘符与大小写绕过。
+  if (file !== root && !file.startsWith(root + path.sep)) {
     sendJson(res, 403, { error: 'path traversal rejected' })
     return
   }
@@ -175,7 +174,8 @@ async function serveStatic(res: ServerResponse, root: string, relative: string, 
     const type = CONTENT_TYPES[path.extname(file)] ?? 'application/octet-stream'
     if (path.extname(file) === '.html') {
       // 只在页面里注入本地会话凭据，不让用户手工复制 token。
-      const html = content.toString('utf8').replace('__PAS_TOKEN__', token)
+      // 占位符必须与变量名区分，否则会把 window.__PAS_TOKEN__ 这个标识符一起替换掉。
+      const html = content.toString('utf8').replace('__PAS_TOKEN_VALUE__', () => token)
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
       res.end(html)
       return
@@ -198,6 +198,18 @@ async function handleApi(
   // /api/...
   const [, resource, ...rest] = segments
 
+  // Web UI 用来显示真实的保存位置；不含 token。
+  if (resource === 'info' && method === 'GET') {
+    sendJson(res, 200, {
+      dataDir: manager.config.dataDir,
+      projectsDir: manager.config.projectsDir,
+      exportsDir: manager.config.exportsDir,
+      mcpUrl: `http://${manager.config.host}:${manager.config.port}/mcp`,
+      headless: manager.config.headless,
+    })
+    return true
+  }
+
   if (resource === 'projects' && method === 'GET') {
     sendJson(res, 200, { projects: await manager.listProjects() })
     return true
@@ -211,10 +223,13 @@ async function handleApi(
 
   if (resource === 'documents' && method === 'POST' && rest.length === 0) {
     const body = (await readBody(req)) as {
-      width: number
-      height: number
+      width?: number
+      height?: number
       projectId?: string
       background?: number
+    } | undefined
+    if (body === undefined || typeof body.width !== 'number' || typeof body.height !== 'number') {
+      throw new DomainError('INVALID_ARGUMENT', '创建文档需要 width 与 height')
     }
     const created = await manager.create({
       width: body.width,

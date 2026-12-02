@@ -1,4 +1,5 @@
-import { mkdir, readdir, writeFile } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
+import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { DomainError, type ActorIdentity, type DocumentState, type Pixel } from '@pas/domain'
 import {
@@ -16,6 +17,10 @@ import type { CoreConfig } from './config.ts'
  *
  * 负责把 A1（文件）、A2（投影）与 L3（服务）接起来；MCP 与 REST 都只调用这里暴露的用例，
  * 不直接碰文件系统。
+ *
+ * 目录约定（全部位于 `config.dataDir` 之下，默认不在仓库里）：
+ * - `projects/<projectId>/{manifest.json,snapshots,journal}`：文档持久化；
+ * - `exports/<projectId>/*.png`：MCP `export_png` 与 Web「导出」的默认落点。
  */
 
 export interface ProjectSummary {
@@ -27,6 +32,26 @@ export interface OpenedProject {
   readonly documentId: string
   readonly revision: number
   readonly projectId: string
+}
+
+/** projectId 会成为目录名，必须拒绝分隔符、`..` 与空值。 */
+const PROJECT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+
+function assertProjectId(projectId: string): string {
+  if (!PROJECT_ID_PATTERN.test(projectId) || projectId === '.' || projectId === '..') {
+    throw new DomainError('INVALID_ARGUMENT', `非法的 projectId：${projectId.slice(0, 64)}`)
+  }
+  return projectId
+}
+
+/** 导出文件名里只保留安全字符，避免 documentId 参与路径穿越。 */
+function safeFileStem(value: string): string {
+  const stem = value.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '')
+  return stem.slice(0, 96) || 'document'
+}
+
+function timestamp(): string {
+  return new Date().toISOString().replace(/[:.]/g, '-')
 }
 
 export class ProjectManager {
@@ -61,7 +86,7 @@ export class ProjectManager {
   }
 
   store(projectId: string): FilePersistence {
-    return new FilePersistence({ root: path.join(this.#config.workspace, 'projects'), projectId })
+    return new FilePersistence({ root: this.#config.projectsDir, projectId: assertProjectId(projectId) })
   }
 
   projectOf(document: DocumentState): string {
@@ -69,24 +94,24 @@ export class ProjectManager {
   }
 
   async listProjects(): Promise<ProjectSummary[]> {
-    const root = path.join(this.#config.workspace, 'projects')
-    let entries: string[]
+    let entries
     try {
-      entries = await readdir(root)
+      entries = await readdir(this.#config.projectsDir, { withFileTypes: true })
     } catch {
       return []
     }
     const summaries: ProjectSummary[] = []
-    for (const projectId of entries) {
+    for (const entry of entries) {
+      // 只认目录：数据目录里可能散落用户/系统文件，不应被当成项目。
+      if (!entry.isDirectory() || !PROJECT_ID_PATTERN.test(entry.name)) continue
       try {
-        const store = this.store(projectId)
-        const manifest = await store.readManifest()
-        summaries.push({ projectId, persistedRevision: manifest?.revision ?? null })
+        const manifest = await this.store(entry.name).readManifest()
+        summaries.push({ projectId: entry.name, persistedRevision: manifest?.revision ?? null })
       } catch {
-        summaries.push({ projectId, persistedRevision: null })
+        summaries.push({ projectId: entry.name, persistedRevision: null })
       }
     }
-    return summaries
+    return summaries.sort((a, b) => a.projectId.localeCompare(b.projectId))
   }
 
   async create(input: {
@@ -99,7 +124,9 @@ export class ProjectManager {
     readonly operationId?: string
   }): Promise<CreatedDocument & { projectId: string }> {
     // 每个文档必须有独立项目目录：否则多个 MCP 创建的文档会共用 default 并互相覆盖清单。
-    const projectId = input.projectId ?? `project_${Date.now().toString(36)}`
+    const projectId = input.projectId === undefined
+      ? `project_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`
+      : assertProjectId(input.projectId)
     const created = await this.#service.create({
       operationId: input.operationId ?? `op_create_${Date.now()}`,
       width: input.width,
@@ -111,14 +138,16 @@ export class ProjectManager {
     })
     // 先登记映射再落盘：持久化适配器靠它把快照路由到正确的项目目录。
     this.#byDocument.set(created.documentId, projectId)
-    await this.store(projectId)
-      .saveSnapshot({
+    try {
+      await this.store(projectId).saveSnapshot({
         document: this.#service.session(created.documentId).snapshot(),
         revision: created.revision,
         seq: 0,
       })
-      .catch(() => undefined)
-    this.#service.session(created.documentId).markPersisted(created.revision)
+      this.#service.session(created.documentId).markPersisted(created.revision)
+    } catch {
+      // 落盘失败时不谎报已保存：文档保持 dirty，后续 save 会再次尝试并返回 STORAGE_WRITE_FAILED。
+    }
     return { ...created, projectId }
   }
 
@@ -151,20 +180,20 @@ export class ProjectManager {
   async writeExport(documentId: string, revision: number, png: Uint8Array): Promise<string> {
     const document = this.#service.session(documentId).document
     const projectId = this.projectOf(document)
-    const file = await this.exportToDirectory(documentId, revision, png, this.defaultExportDirectory(projectId))
-    return file
+    return this.exportToDirectory(documentId, revision, png, this.defaultExportDirectory(projectId))
   }
 
-  /** 默认导出目录：`<workspace>/projects/<projectId>/exports`。 */
+  /** 默认导出目录：`<dataDir>/exports/<projectId>`。 */
   defaultExportDirectory(projectId: string): string {
-    return path.join(this.#config.workspace, 'projects', projectId, 'exports')
+    return path.join(this.#config.exportsDir, assertProjectId(projectId))
   }
 
   /**
    * 导出到指定目录（用户在 Web 界面显式给出的路径）。
    *
-   * 支持绝对路径与工作区相对路径；目录不存在会自动创建。这是**用户操作**的路径，
-   * MCP 工具不给 agent 任意写盘口子（见 specs/m3-m4-mcp-and-ui.md）。
+   * 绝对路径原样使用；相对路径相对**数据目录**解析（例如 `exports/foo`）。
+   * 目录不存在会自动创建。这是**用户操作**的路径，MCP 工具不给 agent 任意写盘口子
+   * （见 specs/m3-m4-mcp-and-ui.md）。
    */
   async exportToDirectory(
     documentId: string,
@@ -172,11 +201,18 @@ export class ProjectManager {
     png: Uint8Array,
     directory: string,
   ): Promise<string> {
-    const resolved = path.isAbsolute(directory) ? directory : path.join(this.#config.workspace, directory)
+    const resolved = path.isAbsolute(directory) ? directory : path.join(this.#config.dataDir, directory)
     await mkdir(resolved, { recursive: true })
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    const file = path.join(resolved, `${documentId}-rev${revision}-${stamp}.png`)
-    await writeFile(file, png)
+    const file = path.join(resolved, `${safeFileStem(documentId)}-rev${revision}-${timestamp()}.png`)
+    // 先写临时文件再 rename：避免用户在文件管理器里看到半张 PNG。
+    const temp = `${file}.tmp-${process.pid}-${randomBytes(3).toString('hex')}`
+    try {
+      await writeFile(temp, png)
+      await rename(temp, file)
+    } catch (error) {
+      await rm(temp, { force: true }).catch(() => undefined)
+      throw error
+    }
     return file
   }
 
