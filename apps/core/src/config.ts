@@ -31,7 +31,7 @@ function readFlag(argv: readonly string[], name: string): string | undefined {
 }
 
 /** 读取或创建持久化 token，保证核心重启后 MCP 客户端配置仍然有效。 */
-export function readOrCreateToken(workspace: string, env: NodeJS.ProcessEnv = process.env): string {
+function readOrCreateToken(workspace: string, env: NodeJS.ProcessEnv = process.env): string {
   if (typeof env.PAS_TOKEN === 'string' && env.PAS_TOKEN.length > 0) return env.PAS_TOKEN
   const file = path.join(workspace, '.pas-token')
   if (existsSync(file)) {

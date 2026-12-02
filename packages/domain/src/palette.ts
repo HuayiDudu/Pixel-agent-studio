@@ -56,10 +56,6 @@ export function validatePalette(palette: Palette): void {
   }
 }
 
-export function findPaletteEntry(palette: Palette, entryId: string): PaletteEntry | undefined {
-  return palette.entries.find((entry) => entry.id === entryId)
-}
-
 /** 默认调色板：16 色，便于 Agent 在无指定调色板时也有稳定起点。 */
 export const DEFAULT_PALETTE_COLORS: readonly Pixel[] = [
   rgba(0x00, 0x00, 0x00),

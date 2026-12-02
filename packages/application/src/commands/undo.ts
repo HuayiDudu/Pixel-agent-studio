@@ -122,11 +122,11 @@ function invert(context: CommandContext, payload: UndoRedoPayload, direction: 'b
   return execution
 }
 
-export const undoCommand = defineCommand<UndoRedoPayload>('undo', (context, payload) =>
+const undoCommand = defineCommand<UndoRedoPayload>('undo', (context, payload) =>
   invert(context, payload, 'before'),
 )
 
-export const redoCommand = defineCommand<UndoRedoPayload>('redo', (context, payload) =>
+const redoCommand = defineCommand<UndoRedoPayload>('redo', (context, payload) =>
   invert(context, payload, 'after'),
 )
 

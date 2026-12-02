@@ -1,9 +1,7 @@
 import {
   DomainError,
   isDomainError,
-  packRgba,
   type ActorIdentity,
-  type Pixel,
   type Revision,
 } from '@pas/domain'
 import { resolveColor, type ColorInput, type DocumentService, type PlanStepStatus } from '@pas/application'
@@ -389,16 +387,3 @@ export class ToolDispatcher {
     return { ...success({ ...result }), isError: !result.ok }
   }
 }
-
-/** 供组合根把颜色字符串转成像素值（create_document 的 background/palette）。 */
-export function colorToPixel(input: ColorInput): Pixel {
-  return resolveColor(input)
-}
-
-/** 供组合根构造 actor：连接身份由传输层决定，不接受 payload 伪造。 */
-export function actorFor(connectionId: string): ActorIdentity {
-  return { kind: 'agent', id: connectionId }
-}
-
-export type { Revision }
-export { packRgba }

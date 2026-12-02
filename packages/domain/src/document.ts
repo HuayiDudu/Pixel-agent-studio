@@ -144,8 +144,3 @@ export function findLayer(doc: DocumentState, layerId: string): Layer | undefine
 export function activeLayer(doc: DocumentState): Layer | undefined {
   return doc.activeLayerId === null ? undefined : findLayer(doc, doc.activeLayerId)
 }
-
-/** 可见图层的合成顺序：从底到顶。 */
-export function compositingOrder(doc: DocumentState): readonly Layer[] {
-  return doc.layers.filter((layer) => layer.visible)
-}

@@ -20,12 +20,6 @@ export interface Raster {
   readonly pixels: Uint32Array
 }
 
-export function createRaster(width: number, height: number, fill: Pixel = TRANSPARENT): Raster {
-  const pixels = new Uint32Array(width * height)
-  if (fill !== TRANSPARENT) pixels.fill(fill)
-  return { width, height, pixels }
-}
-
 export function layerAsRaster(layer: Layer, width: number, height: number): Raster {
   if (layer.pixels.length !== width * height) {
     throw new DomainError(
@@ -34,10 +28,6 @@ export function layerAsRaster(layer: Layer, width: number, height: number): Rast
     )
   }
   return { width, height, pixels: layer.pixels }
-}
-
-export function indexOf(width: number, x: number, y: number): number {
-  return y * width + x
 }
 
 export function inRaster(raster: Raster, x: number, y: number): boolean {
@@ -51,11 +41,6 @@ export function inRaster(raster: Raster, x: number, y: number): boolean {
 export function getPixel(raster: Raster, x: number, y: number): Pixel {
   if (!inRaster(raster, x, y)) return TRANSPARENT
   return raster.pixels[y * raster.width + x]!
-}
-
-export function setPixel(raster: Raster, x: number, y: number, pixel: Pixel): void {
-  if (!inRaster(raster, x, y)) return
-  raster.pixels[y * raster.width + x] = pixel
 }
 
 /** 抓取矩形区域（已裁剪到画布），返回行优先副本。 */

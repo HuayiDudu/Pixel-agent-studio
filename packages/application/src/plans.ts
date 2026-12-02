@@ -30,13 +30,6 @@ export interface PlanUpdateInput {
   readonly currentStepId?: string | null
 }
 
-export interface PlanChangeNotice {
-  readonly documentId: string
-  readonly planId: string
-  readonly stepId: string | null
-  readonly status: PlanStepStatus
-}
-
 export class PlanStore {
   readonly #plans = new Map<string, Plan>()
 

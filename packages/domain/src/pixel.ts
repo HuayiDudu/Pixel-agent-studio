@@ -15,8 +15,6 @@ export interface Rgba {
 }
 
 export const TRANSPARENT: Pixel = 0x00000000
-export const OPAQUE_BLACK: Pixel = 0x000000ff
-export const OPAQUE_WHITE: Pixel = 0xffffffff
 
 export const PIXEL_MAX = 0xffffffff
 

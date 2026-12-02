@@ -1,11 +1,10 @@
-import { DomainError, bounds as makeBounds, type ActorIdentity, type Bounds } from '@pas/domain'
+import { DomainError, bounds as makeBounds, type Bounds } from '@pas/domain'
 import { ViewCache, buildPerceptionTree, renderView, viewKey, type ScaleSpec } from '@pas/projection'
 import {
   RESOURCE_URI_PATTERN,
   LIMITS,
   exportResourceUri,
   viewResourceUri,
-  type Limits,
 } from '@pas/protocol'
 import type { DocumentService } from '@pas/application'
 import type { McpServerOptions } from './types.ts'
@@ -41,10 +40,6 @@ export interface ViewDescriptor {
 export interface ObservationResult {
   readonly structured: Record<string, unknown>
   readonly images: readonly { readonly scale: number; readonly png: Uint8Array }[]
-}
-
-export function limitsView(): Limits {
-  return LIMITS
 }
 
 export class ObservationService {
@@ -215,9 +210,5 @@ export class ObservationService {
       bytes: rendered.png.byteLength,
       png: rendered.png,
     }
-  }
-
-  actorForExport(): ActorIdentity {
-    return { kind: 'agent', id: this.#options.actorId ?? 'mcp-client' }
   }
 }

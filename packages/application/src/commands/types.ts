@@ -50,5 +50,3 @@ export interface CommandDefinition<P = unknown> {
 export function defineCommand<P>(tool: string, handler: CommandHandler<P>): CommandDefinition<P> {
   return { tool, handler }
 }
-
-export type AnyCommandDefinition = CommandDefinition<never>

@@ -136,9 +136,6 @@ export function createMcpHttpHandler(
       return
     }
     let body: unknown
-    const origin = req.headers.origin
-    const allowed = options.sessionful ? new Set<string>() : undefined
-    void allowed
     try {
       body = await readJsonBody(req)
     } catch {
@@ -151,7 +148,6 @@ export function createMcpHttpHandler(
       sessionIdGenerator: options.sessionful ? () => randomUUID() : undefined,
       enableJsonResponse: true,
     })
-    void origin
     res.on('close', () => {
       void transport.close()
       void pas.server.close()

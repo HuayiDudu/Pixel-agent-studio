@@ -1,4 +1,4 @@
-import type { ActorIdentity, Bounds, MachineError, Revision } from '@pas/domain'
+import type { Bounds, MachineError, Revision } from '@pas/domain'
 
 /**
  * 命令信封与结果：**应用层契约**（L3），不是领域概念。
@@ -74,25 +74,4 @@ export function commandFailed(input: CommandFailureInput): CommandResult {
     error: input.error,
   }
   return input.baseRevision === undefined ? result : { ...result, baseRevision: input.baseRevision }
-}
-
-/**
- * 应用层唯一写入入口。MCP 工具、Web UI、恢复流程、导入流程都必须经过它，
- * 从而共享同一套幂等、版本与编辑权检查（ARC-02）。
- *
- * actor 由调用方（连接身份）提供，绝不从 payload 读取；
- * command 是路由元数据（与 MCP 工具名一致），不放进 payload。
- */
-export interface CommandService {
-  submit<P>(command: string, envelope: CommandEnvelope<P>, actor: ActorIdentity): Promise<CommandResult>
-}
-
-/**
- * 应用层内部失败：抛错即表示"没有提交任何状态"。
- * 边界（L1）负责把它转成 CommandResult.error；CommandService 实现不得向外抛裸 Error。
- */
-export interface CommandRejection {
-  readonly operationId: OperationId
-  readonly error: MachineError
-  readonly committed: boolean
 }

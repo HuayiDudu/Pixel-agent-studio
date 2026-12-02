@@ -57,11 +57,6 @@ export function validateLayer(layer: Layer, width: number, height: number): void
   }
 }
 
-/** 深拷贝像素缓冲；Layer 是不可变读取的，修改一律先克隆。 */
-export function cloneLayer(layer: Layer): Layer {
-  return { ...layer, pixels: new Uint32Array(layer.pixels) }
-}
-
 export function withOpacity(layer: Layer, opacity: number): Layer {
   if (!Number.isInteger(opacity) || opacity < 0 || opacity > 255) {
     throw new DomainError('INVALID_ARGUMENT', `透明度必须是 0—255 的整数，收到 ${String(opacity)}`)

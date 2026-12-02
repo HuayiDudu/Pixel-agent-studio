@@ -32,6 +32,3 @@ export function normalizeError(error: unknown): MachineError {
   }
   return machineError('INTERNAL_ERROR', '未知错误', { value: String(error).slice(0, 128) })
 }
-
-/** 兼容旧命名，避免调用方依赖 domain 层实现细节。 */
-export const toMachineError = normalizeError

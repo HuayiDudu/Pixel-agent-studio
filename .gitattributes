@@ -1,0 +1,9 @@
+/**
+ * 跨平台文本换行与二进制标记，避免 Windows 检出后产生全仓库换行 diff。
+ */
+* text=auto eol=lf
+
+*.docx binary
+*.png binary
+*.jpg binary
+*.webp binary

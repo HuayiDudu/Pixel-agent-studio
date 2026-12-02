@@ -80,7 +80,7 @@ export interface CommandHistoryOptions {
   readonly limit?: number
 }
 
-export const DEFAULT_HISTORY_LIMIT = 1000
+const DEFAULT_HISTORY_LIMIT = 1000
 
 export class CommandHistory {
   readonly #limit: number

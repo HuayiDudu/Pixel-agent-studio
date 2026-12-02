@@ -1,6 +1,5 @@
 import type { ActorKind } from './actor.ts'
 import { type Bounds } from './bounds.ts'
-import { MAX_NAME_LENGTH } from './limits.ts'
 
 /**
  * Agent 感知树里的语义节点。
@@ -23,33 +22,4 @@ export interface SemanticNode {
   readonly bounds: Bounds
   readonly layerIds: readonly string[]
   readonly source: SemanticSource
-}
-
-export function validateSemanticNode(node: SemanticNode, canvasWidth: number, canvasHeight: number): void {
-  const name = node.name.trim()
-  if (name.length === 0 || name.length > MAX_NAME_LENGTH) {
-    throw new Error(`语义节点名称必须是 1—${MAX_NAME_LENGTH} 个字符`)
-  }
-  const { bounds } = node
-  if (bounds.width <= 0 || bounds.height <= 0) {
-    throw new Error(`语义节点 ${node.id} 的边界为空`)
-  }
-  if (
-    bounds.x < 0 ||
-    bounds.y < 0 ||
-    bounds.x + bounds.width > canvasWidth ||
-    bounds.y + bounds.height > canvasHeight
-  ) {
-    throw new Error(`语义节点 ${node.id} 的边界超出画布`)
-  }
-}
-
-/** 导入产生的节点一律是未命名栅格 / 像素区域，不带物体语义。 */
-export function importedRasterNode(
-  id: string,
-  bounds: Bounds,
-  layerIds: readonly string[],
-  source: SemanticSource,
-): SemanticNode {
-  return { id, kind: 'unnamed-raster', name: `imported-${id}`, bounds, layerIds, source }
 }

@@ -3,7 +3,6 @@ import {
   MAX_LAYERS,
   MAX_NAME_LENGTH,
   MAX_PALETTE_ENTRIES,
-  activeLayer,
   createLayer,
   findLayer,
   withName,
@@ -298,8 +297,3 @@ export const manageSemanticNodesCommand = defineCommand<ManageSemanticNodesPaylo
     }
   },
 )
-
-/** 供外部（如 save/close）引用的当前活动图层，避免各处重复实现。 */
-export function currentLayer(document: DocumentState): Layer | undefined {
-  return activeLayer(document)
-}

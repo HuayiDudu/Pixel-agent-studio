@@ -6,9 +6,3 @@ export interface ActorIdentity {
   /** 稳定标识：user 为会话 ID，agent 为 MCP 连接 ID，system 为内部组件名。 */
   readonly id: string
 }
-
-export const SYSTEM_ACTOR: ActorIdentity = { kind: 'system', id: 'system' }
-
-export function actor(kind: ActorKind, id: string): ActorIdentity {
-  return { kind, id }
-}

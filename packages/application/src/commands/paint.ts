@@ -52,7 +52,7 @@ function checkBrushSize(size: number | undefined): number {
   return value
 }
 
-export const drawCommand = defineCommand<DrawPayload>('draw', (context, payload) => {
+const drawCommand = defineCommand<DrawPayload>('draw', (context, payload) => {
   const document = context.document
   const layer = requireLayer(document, payload.layerId)
   const canvas = canvasOf(document)
@@ -105,7 +105,7 @@ export const drawCommand = defineCommand<DrawPayload>('draw', (context, payload)
   return pixelExecution(layer, canvas, outcome)
 })
 
-export const fillRegionCommand = defineCommand<FillRegionPayload>('fill_region', (context, payload) => {
+const fillRegionCommand = defineCommand<FillRegionPayload>('fill_region', (context, payload) => {
   const document = context.document
   const layer = requireLayer(document, payload.layerId)
   const canvas = canvasOf(document)
@@ -120,7 +120,7 @@ export const fillRegionCommand = defineCommand<FillRegionPayload>('fill_region',
 })
 
 /** 选区命令：只改结构，不碰像素。 */
-export const setSelectionCommand = defineCommand<SetSelectionPayload>('set_selection', (context, payload) => {
+const setSelectionCommand = defineCommand<SetSelectionPayload>('set_selection', (context, payload) => {
   const document = context.document
   const bounds = payload.bounds ?? null
   if (bounds !== null) assertBoundsInCanvas(document, bounds)
@@ -130,7 +130,7 @@ export const setSelectionCommand = defineCommand<SetSelectionPayload>('set_selec
   return structureExecution(document, { ...document, selection: nextSelection })
 })
 
-export const moveSelectionCommand = defineCommand<MoveSelectionPayload>('move_selection', (context, payload) => {
+const moveSelectionCommand = defineCommand<MoveSelectionPayload>('move_selection', (context, payload) => {
   const document = context.document
   const layer = requireLayer(document, payload.layerId)
   const canvas = canvasOf(document)
@@ -154,7 +154,7 @@ export const moveSelectionCommand = defineCommand<MoveSelectionPayload>('move_se
 })
 
 /** 显式批量换色：只替换完全等于 from 的像素；不会从调色板推断意图。 */
-export const replaceColorsCommand = defineCommand<ReplaceColorsPayload>(
+const replaceColorsCommand = defineCommand<ReplaceColorsPayload>(
   'replace_colors',
   (context, payload) => {
     const document = context.document

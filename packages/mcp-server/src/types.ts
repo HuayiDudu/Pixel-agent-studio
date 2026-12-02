@@ -1,5 +1,4 @@
 import type { ActorIdentity } from '@pas/domain'
-import type { DocumentService } from '@pas/application'
 
 /**
  * L1 边界可注入的宿主钩子。
@@ -41,12 +40,6 @@ export interface McpServerOptions {
   readonly maxInlineBytes?: number
   /** 缓存视图数量。 */
   readonly viewCacheSize?: number
-}
-
-export interface McpRuntime {
-  readonly service: DocumentService
-  readonly options: McpServerOptions
-  readonly actor: ActorIdentity
 }
 
 export const DEFAULT_ACTOR_ID = 'mcp-client'

@@ -122,7 +122,7 @@ function defaultIdSource(): IdSource {
   }
 }
 
-export function toMachineError(error: unknown): MachineError {
+function toMachineError(error: unknown): MachineError {
   if (isDomainError(error)) return error.toMachineError()
   if (error instanceof Error) return machineError('INTERNAL_ERROR', error.message.slice(0, 512))
   return machineError('INTERNAL_ERROR', '未知错误')
@@ -132,7 +132,7 @@ export function toMachineError(error: unknown): MachineError {
  * 持久化失败的归类：端口之外的异常（磁盘满、权限、断电模拟）一律算存储失败，
  * 因为错误归属矩阵规定 STORAGE_WRITE_FAILED 只可能来自存储边界（§2）。
  */
-export function toStorageError(error: unknown): MachineError {
+function toStorageError(error: unknown): MachineError {
   if (isDomainError(error)) return error.toMachineError()
   const message = error instanceof Error ? error.message : String(error)
   return machineError('STORAGE_WRITE_FAILED', message.slice(0, 512))

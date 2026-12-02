@@ -21,12 +21,8 @@ import {
 /** 协议版本。工具 Schema、事件与资源 URI 的任何不兼容变更都必须递增主版本。 */
 export const PROTOCOL_VERSION = '1.0.0'
 
-/** 项目文件格式版本（manifest.json）。 */
-export const PROJECT_FORMAT_VERSION = 1
-
 /** 默认 MCP 端点与端口（开发文档 11）。 */
 export const DEFAULT_MCP_PORT = 38127
-export const DEFAULT_MCP_URL = `http://127.0.0.1:${DEFAULT_MCP_PORT}/mcp`
 
 /**
  * 对外声明的限制表（get_capabilities 的返回值）。

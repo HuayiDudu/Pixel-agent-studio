@@ -45,14 +45,6 @@ export function boundsFromInclusiveCorners(x0: number, y0: number, x1: number, y
   }
 }
 
-export function area(b: Bounds): number {
-  return b.width * b.height
-}
-
-export function boundsEqual(a: Bounds, b: Bounds): boolean {
-  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
-}
-
 export function containsPoint(b: Bounds, x: number, y: number): boolean {
   return x >= b.x && y >= b.y && x < b.x + b.width && y < b.y + b.height
 }
@@ -84,10 +76,6 @@ export function unionBounds(a: Bounds, b: Bounds): Bounds {
   const x1 = Math.max(right(a), right(b))
   const y1 = Math.max(bottom(a), bottom(b))
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
-}
-
-export function unionAllBounds(list: readonly Bounds[]): Bounds {
-  return list.reduce<Bounds>((acc, item) => unionBounds(acc, item), EMPTY_BOUNDS)
 }
 
 export function translateBounds(b: Bounds, dx: number, dy: number): Bounds {

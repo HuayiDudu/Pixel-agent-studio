@@ -110,14 +110,3 @@ export function structureExecution(
     effect: { kind: 'document', document: after },
   }
 }
-
-/** 无像素变化但需要落结构（例如选区被规范化为 null）。 */
-export function documentOnly(document: DocumentState): CommandExecution {
-  return {
-    committed: true,
-    changedBounds: [],
-    history: null,
-    document,
-    effect: { kind: 'document', document },
-  }
-}

@@ -45,29 +45,6 @@ export interface PersistencePort {
   loadLatest(projectId: string): Promise<PersistedSnapshot | null>
 }
 
-/** 投影端口：结构树 + PNG 视图（A2 适配器实现）。 */
-export interface ViewRequest {
-  readonly documentId: string
-  readonly revision: Revision
-  readonly scale: number | 'fit'
-  readonly region?: Bounds
-  readonly layerIds?: readonly string[]
-  readonly inline: boolean
-  readonly maxInlineBytes: number
-}
-
-export interface ViewResult {
-  readonly scale: number
-  readonly bytes?: Uint8Array
-  readonly mimeType: 'image/png'
-  readonly resourceUri?: string
-  readonly inlineOmitted?: string
-}
-
-export interface ProjectionPort {
-  renderView(request: ViewRequest): Promise<ViewResult>
-}
-
 /** 事件发布端口：应用层产生事件，传送方式（MCP/WS）由边界决定。 */
 export interface EventSink {
   publish(event: ApplicationEvent): void

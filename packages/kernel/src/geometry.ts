@@ -1,5 +1,5 @@
-import { DomainError, MAX_BRUSH_SIZE, type Bounds, boundsFromInclusiveCorners, isEmptyBounds } from '@pas/domain'
-import { type MaskBuilder, maskBoundary } from './mask.ts'
+import { DomainError, MAX_BRUSH_SIZE, type Bounds, boundsFromInclusiveCorners } from '@pas/domain'
+import { type MaskBuilder } from './mask.ts'
 import type { Point } from './raster.ts'
 
 export type DrawMode = 'fill' | 'stroke'
@@ -153,13 +153,4 @@ export function ellipseMask(
     if (!west || !east || !north || !south) builder.set(x, y)
   }
   return box
-}
-
-/** 掩码外边界；供需要描边语义的调用方复用。 */
-export function boundaryOf(builder: MaskBuilder): MaskBuilder {
-  return maskBoundary(builder.build())
-}
-
-export function isEmptyBox(box: Bounds): boolean {
-  return isEmptyBounds(box)
 }

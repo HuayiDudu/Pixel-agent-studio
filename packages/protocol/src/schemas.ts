@@ -40,11 +40,6 @@ export const machineErrorSchema = z.object({
   retryable: z.boolean().optional(),
 })
 
-export const actorSchema = z.object({
-  kind: z.enum(['user', 'agent', 'system']),
-  id: z.string().min(1).max(MAX_ID_LENGTH),
-})
-
 export const commandResultSchema = z.object({
   ok: z.boolean(),
   documentId: documentIdSchema,
@@ -55,11 +50,3 @@ export const commandResultSchema = z.object({
   changedBounds: z.array(boundsSchema).optional(),
   error: machineErrorSchema.optional(),
 })
-
-export const emptyResultSchema = z.object({})
-
-export type BoundsDto = z.infer<typeof boundsSchema>
-export type PointDto = z.infer<typeof pointSchema>
-export type ColorDto = z.infer<typeof colorSchema>
-export type CommandResultDto = z.infer<typeof commandResultSchema>
-export type MachineErrorDto = z.infer<typeof machineErrorSchema>
