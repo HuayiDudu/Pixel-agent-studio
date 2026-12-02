@@ -7,7 +7,7 @@ import type { ActorIdentity } from '@pas/domain'
  * 组合根（apps/core）负责实现并注入。缺省实现返回明确的"不可用"错误，不假装成功。
  */
 export interface McpHostHooks {
-  openProject?(projectId: string): Promise<{ documentId: string; revision: number }>
+  openProject?(projectId: string): Promise<{ documentId: string; revision: number; projectId?: string }>
   /** 创建文档并落到独立项目目录（组合根实现；缺省时退回服务层的纯内存创建）。 */
   createDocument?(input: {
     operationId: string

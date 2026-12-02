@@ -6,7 +6,7 @@ import { compositeLayers, hashPixels } from '@pas/kernel'
 import { decodePng } from '@pas/projection'
 import { TOOL_NAMES } from '@pas/protocol'
 import { createDocumentService, type DocumentService } from '@pas/application'
-import { createPasMcpServer } from '@pas/mcp-server'
+import { createPasMcpServer, type McpServerOptions } from '@pas/mcp-server'
 import { fakeClock, sequentialIds } from '../../application/test/helpers.ts'
 
 /**
@@ -20,9 +20,9 @@ interface Harness {
   close(): Promise<void>
 }
 
-async function createHarness(): Promise<Harness> {
+async function createHarness(options: McpServerOptions = {}): Promise<Harness> {
   const service = createDocumentService({ clock: fakeClock(), ids: sequentialIds() })
-  const { server } = createPasMcpServer(service, { actorId: 'test-agent' })
+  const { server } = createPasMcpServer(service, { actorId: 'test-agent', ...options })
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
   await server.connect(serverTransport)
   const client = new Client({ name: 'pas-test-client', version: '0.0.0' })
@@ -87,6 +87,30 @@ describe('MCP 工具面', () => {
     assert.equal(payload.protocolVersion, '1.0.0')
     assert.equal((payload.visual as { mode?: string }).mode, 'image+structure')
     assert.equal((payload.limits as { maxDocumentSize?: number }).maxDocumentSize, 512)
+  })
+
+  it('open_document 的 structuredContent 与 outputSchema 一致', async () => {
+    // 组合根会多返回一个 projectId；多出的字段会让 strict outputSchema 校验失败，
+    // 所以这里用 deepEqual 钉住精确形状（曾因多返回 projectId 导致 open_document 不可用）。
+    const withHooks = await createHarness({
+      hooks: {
+        openProject: async (projectId) => ({ documentId: 'doc_opened', revision: 7, projectId }),
+      },
+    })
+    try {
+      const result = (await withHooks.client.callTool({
+        name: 'open_document',
+        arguments: { projectId: 'cabin_house' },
+      })) as ToolResult
+      assert.equal(result.isError, undefined)
+      assert.deepEqual(structured(result), {
+        documentId: 'doc_opened',
+        revision: 7,
+        projectId: 'cabin_house',
+      })
+    } finally {
+      await withHooks.close()
+    }
   })
 
   it('创建文档后没有编辑权时写入被拒绝', async () => {

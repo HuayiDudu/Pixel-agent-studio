@@ -329,14 +329,13 @@ export class ToolDispatcher {
     // 资源 URI 与字节由视图缓存统一生成；落盘是可选钩子，失败不回滚已生成的导出。
     const exported = this.#observation.putExport(documentId, revision)
     const hook = this.#options.hooks?.writeExport
-    if (hook) {
-      await hook(documentId, revision, exported.png)
-    }
+    const file = hook === undefined ? undefined : (await hook(documentId, revision, exported.png)).file
     return success({
       documentId,
       revision,
       resourceUri: exported.resourceUri,
       bytes: exported.bytes,
+      ...(file === undefined ? {} : { file }),
     })
   }
 
