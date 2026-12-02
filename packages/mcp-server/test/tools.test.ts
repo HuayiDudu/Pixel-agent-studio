@@ -90,8 +90,8 @@ describe('MCP 工具面', () => {
   })
 
   it('open_document 的 structuredContent 与 outputSchema 一致', async () => {
-    // 组合根会多返回一个 projectId；多出的字段会让 strict outputSchema 校验失败，
-    // 所以这里用 deepEqual 钉住精确形状（曾因多返回 projectId 导致 open_document 不可用）。
+    // 组合根的 hook 会多返回 projectId；多出的字段会让 strict outputSchema 校验失败，
+    // 所以工具面必须只回传契约里的两个字段（曾因多返回 projectId 导致 open_document 不可用）。
     const withHooks = await createHarness({
       hooks: {
         openProject: async (projectId) => ({ documentId: 'doc_opened', revision: 7, projectId }),
@@ -103,11 +103,7 @@ describe('MCP 工具面', () => {
         arguments: { projectId: 'cabin_house' },
       })) as ToolResult
       assert.equal(result.isError, undefined)
-      assert.deepEqual(structured(result), {
-        documentId: 'doc_opened',
-        revision: 7,
-        projectId: 'cabin_house',
-      })
+      assert.deepEqual(structured(result), { documentId: 'doc_opened', revision: 7 })
     } finally {
       await withHooks.close()
     }

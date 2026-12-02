@@ -188,7 +188,9 @@ export class ToolDispatcher {
     if (!hook) {
       return failure(new DomainError('INVALID_ARGUMENT', '当前部署未配置项目打开能力'))
     }
-    return success({ ...(await hook(String(args.projectId))) })
+    const opened = await hook(String(args.projectId))
+    // 契约只声明两个字段：多返回 projectId 会让已缓存的 strict outputSchema 校验失败。
+    return success({ documentId: opened.documentId, revision: opened.revision })
   }
 
   async #save(args: Record<string, unknown>): Promise<ToolCallOutcome> {
@@ -327,15 +329,18 @@ export class ToolDispatcher {
     const session = this.#service.session(documentId)
     const revision: Revision = args.revision === undefined ? session.revision : Number(args.revision)
     // 资源 URI 与字节由视图缓存统一生成；落盘是可选钩子，失败不回滚已生成的导出。
+    // 输出严格保持 {documentId, revision, resourceUri, bytes}：MCP 客户端会用连接时缓存的
+    // outputSchema 校验 structuredContent，多返回字段会让老会话里的导出直接失败。
     const exported = this.#observation.putExport(documentId, revision)
     const hook = this.#options.hooks?.writeExport
-    const file = hook === undefined ? undefined : (await hook(documentId, revision, exported.png)).file
+    if (hook !== undefined) {
+      await hook(documentId, revision, exported.png)
+    }
     return success({
       documentId,
       revision,
       resourceUri: exported.resourceUri,
       bytes: exported.bytes,
-      ...(file === undefined ? {} : { file }),
     })
   }
 

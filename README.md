@@ -70,7 +70,7 @@ pnpm start -- --data-dir D:\pas-data --port 38200
 
 - **配置优先级**：命令行 > 环境变量 > 平台默认值。
 - `--workspace` / `PAS_WORKSPACE` 是 `--data-dir` 的旧别名，已有脚本不用改。若沿用 `--workspace .`，数据会落在仓库根的 `projects/` 与 `.pas-token`（两者都已 gitignore）。
-- Web 页面的「导出目录」留空即用默认目录；填相对路径时以**数据目录**为基准，填绝对路径则原样使用（这是用户操作，MCP 工具不提供任意写盘能力）。MCP `export_png` 的返回里带 `file`（绝对路径），Agent 可以直接告诉用户文件在哪。
+- Web 页面的「导出目录」留空即用默认目录；填相对路径时以**数据目录**为基准，填绝对路径则原样使用（这是用户操作，MCP 工具不提供任意写盘能力）。MCP `export_png` 仍只写 `<dataDir>/exports/<projectId>/`，返回资源 URI。
 - 数据目录、项目目录、导出目录、token 文件路径都会在启动日志和 Web 页面（`/api/info`）里如实显示。
 - 从旧版本迁移：把仓库根的 `projects/` 移到新数据目录，或继续用 `--workspace .`。
 

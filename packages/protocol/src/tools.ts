@@ -159,14 +159,10 @@ export const RAW_TOOLS: readonly ToolDefinition[] = [
   {
     name: 'open_document',
     title: '打开项目',
-    description: '打开受管工作区里的项目，返回文档 ID、当前版本与 projectId。关闭 UI 不等于关闭文档。',
+    description: '打开受管工作区里的项目，返回文档 ID 与当前版本。关闭 UI 不等于关闭文档。',
     kind: 'session',
     input: z.object({ projectId: z.string().min(1).max(MAX_ID_LENGTH) }),
-    output: z.object({
-      documentId: documentIdSchema,
-      revision: revisionSchema,
-      projectId: z.string().min(1).max(MAX_ID_LENGTH).optional(),
-    }),
+    output: z.object({ documentId: documentIdSchema, revision: revisionSchema }),
   },
   {
     name: 'save_document',
@@ -433,7 +429,7 @@ export const RAW_TOOLS: readonly ToolDefinition[] = [
   {
     name: 'export_png',
     title: '导出 PNG',
-    description: '导出当前合成图，返回资源引用；组合根配置了落盘钩子时同时返回服务器上的文件路径。导出成功不代表项目已保存。',
+    description: '导出当前合成图到受管工作区，返回资源引用。导出成功不代表项目已保存。',
     kind: 'read',
     input: z.object({
       documentId: documentIdSchema,
@@ -444,7 +440,6 @@ export const RAW_TOOLS: readonly ToolDefinition[] = [
       revision: revisionSchema,
       resourceUri: z.string(),
       bytes: z.number().int().min(0),
-      file: z.string().optional().describe('落盘后的绝对路径；未配置落盘钩子时省略'),
     }),
   },
 ]

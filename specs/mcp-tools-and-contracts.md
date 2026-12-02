@@ -115,7 +115,7 @@ interface CommandResult {
 | `open_document` | session | `projectId` | `{documentId, revision}` | 打开受管工作区项目；关 UI ≠ 关文档 |
 | `save_document` | write | `documentId, operationId, baseRevision?` | `{documentId, persistedRevision, savedAt?}` | 落盘，返回已持久化版本；保存成功 ≠ 可导出 |
 | `close_document` | session | `documentId, operationId?` | `{documentId, closed}` | 关闭前强制最终保存；核心进程继续运行 |
-| `export_png` | read | `documentId, revision?` | `{documentId, revision, resourceUri, bytes, file?}` | 导出**不产生 revision**，故不需要信封；会写文件，`file` 是落盘钩子返回的绝对路径 |
+| `export_png` | read | `documentId, revision?` | `{documentId, revision, resourceUri, bytes}` | 导出**不产生 revision**，故不需要信封；会写文件 |
 
 ### 3.2 观察（2 个）
 
