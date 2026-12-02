@@ -1,0 +1,3501 @@
+{
+  "protocolVersion": "1.0.0",
+  "tools": [
+    {
+      "name": "get_capabilities",
+      "title": "读取能力",
+      "description": "返回协议版本、容量限制、视觉能力模式与宿主适配信息。Agent 开始任何绘制前应先调用，以判断是否能消费图片。",
+      "kind": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "protocolVersion": {
+            "type": "string",
+            "const": "1.0.0"
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "visual": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "image+structure",
+                  "structured-fallback"
+                ]
+              },
+              "supported": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "supported"
+            ],
+            "additionalProperties": false
+          },
+          "host": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "attachmentsEnabled": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "protocolVersion",
+          "limits",
+          "visual"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_document",
+      "title": "创建文档",
+      "description": "创建静态像素画文档。尺寸为 1—512 的整数；默认生成一个透明图层与 16 色默认调色板。operationId 用于幂等。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "width": {
+            "type": "integer",
+            "description": "画布宽（像素）；1—512 由领域层校验，超限返回 LIMIT_EXCEEDED"
+          },
+          "height": {
+            "type": "integer",
+            "description": "画布高（像素）；1—512 由领域层校验，超限返回 LIMIT_EXCEEDED"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "g": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "b": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "a": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  }
+                },
+                "required": [
+                  "r",
+                  "g",
+                  "b",
+                  "a"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string",
+                "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+              }
+            ],
+            "description": "RGBA8 颜色或十六进制串"
+          },
+          "palette": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "r": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 255
+                    },
+                    "g": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 255
+                    },
+                    "b": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 255
+                    },
+                    "a": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 255
+                    }
+                  },
+                  "required": [
+                    "r",
+                    "g",
+                    "b",
+                    "a"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+                }
+              ],
+              "description": "RGBA8 颜色或十六进制串"
+            },
+            "description": "自定义调色板；条目上限由领域层校验"
+          },
+          "layerName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "初始图层名，默认 \"Layer 0\""
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "operationId",
+          "width",
+          "height"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "documentId",
+          "revision",
+          "width",
+          "height"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "open_document",
+      "title": "打开项目",
+      "description": "打开受管工作区里的项目，返回当前版本。关闭 UI 不等于关闭文档。",
+      "kind": "session",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "documentId",
+          "revision"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "save_document",
+      "title": "保存文档",
+      "description": "把当前快照与日志写入受管工作区，返回已持久化的版本。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "persistedRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "savedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentId",
+          "persistedRevision"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "close_document",
+      "title": "关闭文档",
+      "description": "关闭文档会话并释放资源；核心服务继续运行。关闭前强制执行一次保存。",
+      "kind": "session",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "documentId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "closed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "documentId",
+          "closed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_observation",
+      "title": "观察文档",
+      "description": "返回同一 revision 下的结构投影（感知树、文档状态）、图像投影（最近邻 PNG 或资源链接）与诊断。scales 默认 [1, \"fit\"]，最多 3 个尺度。",
+      "kind": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scales": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "string"
+              ],
+              "enum": [
+                1,
+                2,
+                4,
+                8,
+                "fit"
+              ]
+            },
+            "description": "最多 3 个尺度由应用层校验，超限返回 LIMIT_EXCEEDED"
+          },
+          "region": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "左边界，像素坐标"
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "上边界，像素坐标"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "宽度（像素）"
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "高度（像素）"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false
+          },
+          "layerIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "treeDepth": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1—12，上限由应用层校验"
+          },
+          "inlineImages": {
+            "type": "boolean"
+          },
+          "includeEditorTree": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "documentId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "visual": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "image+structure",
+                  "structured-fallback"
+                ]
+              },
+              "supported": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "supported"
+            ],
+            "additionalProperties": false
+          },
+          "tree": {
+            "type": "object",
+            "properties": {
+              "roots": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "editor",
+                    "scene"
+                  ]
+                }
+              },
+              "truncated": {
+                "type": "boolean"
+              },
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            },
+            "required": [
+              "roots",
+              "truncated"
+            ],
+            "additionalProperties": false
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scale": {
+                  "type": "integer"
+                },
+                "bounds": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "左边界，像素坐标"
+                    },
+                    "y": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "上边界，像素坐标"
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "宽度（像素）"
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "高度（像素）"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "resourceUri": {
+                  "type": "string"
+                },
+                "inlineOmitted": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "scale",
+                "bounds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "document": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "INVALID_ARGUMENT",
+                    "DOCUMENT_NOT_FOUND",
+                    "REVISION_CONFLICT",
+                    "LEASE_HELD",
+                    "LEASE_LOST",
+                    "IDEMPOTENT_MISMATCH",
+                    "EVENT_GAP",
+                    "LIMIT_EXCEEDED",
+                    "COMMAND_CANCELLED",
+                    "SNAPSHOT_UNAVAILABLE",
+                    "VISUAL_UNSUPPORTED",
+                    "STORAGE_WRITE_FAILED",
+                    "RECOVERY_REQUIRED",
+                    "INTERNAL_ERROR"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "additionalProperties": {}
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "code",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "documentId",
+          "revision",
+          "visual",
+          "tree",
+          "diagnostics"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_events",
+      "title": "增量读取事件",
+      "description": "按事件游标读取用户与 Agent 的操作摘要。返回 nextSeq 与 hasMore；游标失效返回 EVENT_GAP，此时应全量重新观察。",
+      "kind": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "afterSeq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1—200，上限由应用层校验"
+          }
+        },
+        "required": [
+          "documentId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seq": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "document.changed",
+                    "selection.changed",
+                    "lease.changed",
+                    "plan.changed",
+                    "task.updated",
+                    "projection.failed",
+                    "persistence.changed"
+                  ]
+                },
+                "operationId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "actor": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "agent",
+                    "system"
+                  ]
+                },
+                "changedBounds": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "左边界，像素坐标"
+                      },
+                      "y": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "上边界，像素坐标"
+                      },
+                      "width": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "宽度（像素）"
+                      },
+                      "height": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "高度（像素）"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "summary": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "seq",
+                "revision",
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextSeq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "events",
+          "nextSeq",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "acquire_edit_control",
+      "title": "获取编辑权",
+      "description": "获取 Agent 写入权。空闲时立即成功；用户正在写入时返回 LEASE_HELD 或进入有超时的交接队列。读取不需要编辑权。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "waitMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "0—30000 毫秒；上限由应用层校验"
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "lease": {
+            "type": "object",
+            "properties": {
+              "holder": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "agent",
+                  "none"
+                ]
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "idle",
+                  "writing",
+                  "handoff",
+                  "closed"
+                ]
+              },
+              "requestId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "holder",
+              "generation",
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          "granted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lease",
+          "granted"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "release_edit_control",
+      "title": "交出编辑权",
+      "description": "把写入权交还用户（或交回空闲），generation 递增。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "lease": {
+            "type": "object",
+            "properties": {
+              "holder": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "agent",
+                  "none"
+                ]
+              },
+              "generation": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "idle",
+                  "writing",
+                  "handoff",
+                  "closed"
+                ]
+              },
+              "requestId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "holder",
+              "generation",
+              "state"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "lease"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_plan",
+      "title": "更新计划",
+      "description": "创建或更新 Agent 计划与步骤状态。计划不是写入像素的前提；步骤只有在全部必要命令提交后才能标记 completed。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "running",
+                    "completed",
+                    "failed",
+                    "interrupted"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "description": "步骤上限 32 由应用层校验"
+          },
+          "currentStepId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "planId",
+          "goal",
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cancel_task",
+      "title": "中止任务",
+      "description": "中止 Agent 后续命令。after-current 让当前原子命令正常提交；rollback-current 只在命令本身支持回滚时可用。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "after-current",
+              "rollback-current"
+            ]
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "taskId",
+          "mode"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "draw",
+      "title": "绘制",
+      "description": "画笔 / 橡皮 / 直线 / 矩形 / 椭圆。所有坐标是文档内整数；越界部分按画布与选区裁剪。一次调用是一个原子命令。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "brush",
+              "eraser",
+              "line",
+              "rect",
+              "ellipse"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "description": "文档内整数坐标，可以越界，越界部分被裁剪"
+                },
+                "y": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "description": "上限 4096 由应用层校验"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "g": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "b": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "a": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  }
+                },
+                "required": [
+                  "r",
+                  "g",
+                  "b",
+                  "a"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string",
+                "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+              }
+            ],
+            "description": "brush/line/rect/ellipse 必填；eraser 忽略"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "笔尖边长 1—16；上限由应用层校验"
+          },
+          "layerId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "fill",
+              "stroke"
+            ],
+            "description": "只对 rect/ellipse 生效，默认 stroke"
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "tool",
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fill_region",
+      "title": "区域填充",
+      "description": "从起点做 4 连通连续填充，颜色容差固定为 0，遵守活动选区。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "x": {
+            "type": "integer"
+          },
+          "y": {
+            "type": "integer"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "g": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "b": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "a": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  }
+                },
+                "required": [
+                  "r",
+                  "g",
+                  "b",
+                  "a"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string",
+                "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+              }
+            ],
+            "description": "RGBA8 颜色或十六进制串"
+          },
+          "layerId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "x",
+          "y",
+          "color"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_selection",
+      "title": "设置选区",
+      "description": "设置矩形选区或清除选区。选区变化本身产生事件与版本。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "bounds": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "左边界，像素坐标"
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "上边界，像素坐标"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "宽度（像素）"
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "高度（像素）"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "bounds"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "move_selection",
+      "title": "移动选区内容",
+      "description": "把选区像素按整数偏移移动，源区域清空。整体作为一个命令，可撤销。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "dx": {
+            "type": "integer"
+          },
+          "dy": {
+            "type": "integer"
+          },
+          "layerId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "dx",
+          "dy"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          "selectionBounds": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "左边界，像素坐标"
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "上边界，像素坐标"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "宽度（像素）"
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "高度（像素）"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_layers",
+      "title": "管理图层",
+      "description": "新增、删除、重命名、排序、显示隐藏、透明度与活动图层。图层数组从底到顶，最多 16 层。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "add",
+              "remove",
+              "rename",
+              "reorder",
+              "set-visible",
+              "set-opacity",
+              "set-active"
+            ]
+          },
+          "layerId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "opacity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "afterLayerId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_palette",
+      "title": "管理调色板",
+      "description": "新增、删除、修改条目，或选择活动颜色。修改条目不隐式重写既有像素。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "add",
+              "remove",
+              "update",
+              "select"
+            ]
+          },
+          "entryId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "g": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "b": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "a": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  }
+                },
+                "required": [
+                  "r",
+                  "g",
+                  "b",
+                  "a"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string",
+                "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+              }
+            ],
+            "description": "RGBA8 颜色或十六进制串"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "条目别名（add/update）"
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "replace_colors",
+      "title": "批量替换颜色",
+      "description": "显式把 from 颜色替换为 to 颜色，可按图层与选区限制。调色板修改不会触发替换。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "g": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "b": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "a": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  }
+                },
+                "required": [
+                  "r",
+                  "g",
+                  "b",
+                  "a"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string",
+                "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+              }
+            ],
+            "description": "RGBA8 颜色或十六进制串"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "g": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "b": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "a": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  }
+                },
+                "required": [
+                  "r",
+                  "g",
+                  "b",
+                  "a"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "string",
+                "pattern": "^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+              }
+            ],
+            "description": "RGBA8 颜色或十六进制串"
+          },
+          "layerIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "selectionOnly": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "manage_semantic_nodes",
+      "title": "管理语义节点",
+      "description": "为已知对象或区域命名并关联图层与边界。只允许 Agent 创建、用户命名或显式导入元数据；不得从像素推断物体名称。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "rename",
+              "delete"
+            ]
+          },
+          "nodeId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "named-object",
+              "pixel-region",
+              "unnamed-raster"
+            ]
+          },
+          "bounds": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "左边界，像素坐标"
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "上边界，像素坐标"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "宽度（像素）"
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "高度（像素）"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "additionalProperties": false
+          },
+          "layerIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "undo",
+      "title": "撤销",
+      "description": "撤销单个命令或一个计划步骤，产生新版本。历史只追加，不物理删除。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "operationId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "stepId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "stepId"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "二选一：{\"operationId\": \"...\"} 或 {\"stepId\": \"...\"}"
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          "completedUndoOperations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "remainingUndoOperations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "redo",
+      "title": "重做",
+      "description": "重做被撤销的命令或步骤，产生新版本。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "operationId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "stepId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "stepId"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "二选一：{\"operationId\": \"...\"} 或 {\"stepId\": \"...\"}"
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "import_png",
+      "title": "导入 PNG",
+      "description": "把受管资源导入为新图层或新文档。导入像素只作为像素和区域存在，不会被自动识别成物体。",
+      "kind": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "写入必须与当前文档版本一致，过期返回 REVISION_CONFLICT"
+          },
+          "resourceUri": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "asNewLayer": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "documentId",
+          "operationId",
+          "baseRevision",
+          "resourceUri",
+          "asNewLayer"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "committed": {
+            "type": "boolean",
+            "description": "true 表示命令已提交；false 表示未生效，可用同一 operationId 安全重试"
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changedBounds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "左边界，像素坐标"
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "上边界，像素坐标"
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "宽度（像素）"
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "高度（像素）"
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_ARGUMENT",
+                  "DOCUMENT_NOT_FOUND",
+                  "REVISION_CONFLICT",
+                  "LEASE_HELD",
+                  "LEASE_LOST",
+                  "IDEMPOTENT_MISMATCH",
+                  "EVENT_GAP",
+                  "LIMIT_EXCEEDED",
+                  "COMMAND_CANCELLED",
+                  "SNAPSHOT_UNAVAILABLE",
+                  "VISUAL_UNSUPPORTED",
+                  "STORAGE_WRITE_FAILED",
+                  "RECOVERY_REQUIRED",
+                  "INTERNAL_ERROR"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": "object",
+                "additionalProperties": {}
+              },
+              "retryable": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          "layerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "documentId",
+          "operationId",
+          "committed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "export_png",
+      "title": "导出 PNG",
+      "description": "导出当前合成图到受管工作区，返回资源引用。导出成功不代表项目已保存。",
+      "kind": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "documentId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resourceUri": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "documentId",
+          "revision",
+          "resourceUri",
+          "bytes"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

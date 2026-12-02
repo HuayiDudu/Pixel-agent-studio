@@ -1,0 +1,19 @@
+# 依赖与构建产物
+node_modules/
+.node-modules-staged/
+.pnpm-store/
+dist/
+coverage/
+*.log
+
+# 本机运行时数据（默认数据目录在仓库外；如果你用 --workspace . 就会落在这里）
+projects/
+.pas-data/
+.exports/
+.pas-token
+
+# 生成的本地 bundle 补丁（含 Bearer token，绝不入库）
+dsh-bundle/cordis.patch.yml
+
+# 工具与临时
+.work/

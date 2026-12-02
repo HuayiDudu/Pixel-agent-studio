@@ -1,0 +1,15 @@
+{
+  "name": "@pas/application",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Use cases: command submission, edit lease, plan/task orchestration (no pixel algorithms, no transport)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "main": "./src/index.ts",
+  "dependencies": {
+    "@pas/domain": "workspace:*",
+    "@pas/kernel": "workspace:*"
+  }
+}

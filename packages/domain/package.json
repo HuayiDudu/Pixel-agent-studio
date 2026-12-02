@@ -1,0 +1,11 @@
+{
+  "name": "@pas/domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure domain types and rules for Pixel Agent Studio (no I/O, no browser, no protocol)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "main": "./src/index.ts"
+}

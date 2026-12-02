@@ -1,0 +1,15 @@
+{
+  "name": "@pas/projection",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A2 projection adapter: PNG codec, multi-scale views, perception tree (read-only)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "main": "./src/index.ts",
+  "dependencies": {
+    "@pas/domain": "workspace:*",
+    "@pas/kernel": "workspace:*"
+  }
+}

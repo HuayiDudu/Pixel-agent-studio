@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "像素画工作室",
+    "description": "连接本机的 Pixel Agent Studio 核心，让 Agent 用确定性工具绘制像素画，并把画布以 PNG 视图取回来检查。",
+    "detail": "docs/DETAIL.md"
+  }
+}

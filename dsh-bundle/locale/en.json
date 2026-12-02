@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Pixel art studio",
+    "description": "Connects the local Pixel Agent Studio core so the agent can draw pixel art with deterministic tools and observe the canvas as PNG views.",
+    "detail": "docs/DETAIL.md"
+  }
+}

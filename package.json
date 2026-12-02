@@ -1,0 +1,28 @@
+{
+  "name": "pixel-agent-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pixel Agent Studio (PAS): headless pixel-art core + MCP tool surface + optional web UI",
+  "packageManager": "pnpm@11.28.5",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "pnpm run check:deps && pnpm run check:types",
+    "check:deps": "node tools/check-deps.mjs",
+    "check:types": "node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+    "test": "node tools/run-tests.mjs",
+    "test:snapshot": "node tools/run-tests.mjs --update",
+    "demo": "node --import ./tools/ts-resolve.mjs tools/demo-scene.ts",
+    "demo:m2": "node --import ./tools/ts-resolve.mjs tools/demo-m2.ts",
+    "core": "node --import ./tools/ts-resolve.mjs apps/core/src/main.ts",
+    "smoke:mcp": "node tools/smoke-mcp-http.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "zod": "^3.24.0",
+    "zod-to-json-schema": "^3.24.0"
+  }
+}

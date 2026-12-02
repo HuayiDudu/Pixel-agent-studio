@@ -1,0 +1,14 @@
+{
+  "name": "@pas/kernel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pixel algorithms: raster ops, geometry, fill, selection move, compositing (pure TS, no I/O)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "main": "./src/index.ts",
+  "dependencies": {
+    "@pas/domain": "workspace:*"
+  }
+}

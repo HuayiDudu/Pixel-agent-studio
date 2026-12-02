@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pixel Agent Studio</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><span class="logo"></span> Pixel Agent Studio</div>
+      <div class="status">
+        <span id="revision" class="pill">rev –</span>
+        <span id="lease" class="pill">lease –</span>
+        <span id="saved" class="pill">未保存</span>
+      </div>
+      <div class="actions">
+        <button id="save" class="btn">保存</button>
+        <button id="takeover" class="btn primary">接管</button>
+        <button id="release" class="btn">交还</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="panel tools">
+        <h2>工具</h2>
+        <div class="tool-grid" id="tools"></div>
+        <h2>笔尖</h2>
+        <div class="row" id="sizes"></div>
+        <h2>模式</h2>
+        <div class="row" id="modes"></div>
+        <h2>颜色</h2>
+        <input id="color" type="color" value="#ffcd75" />
+        <h2>画布</h2>
+        <div class="row">
+          <button id="create" class="btn small">新建 64×64</button>
+          <button id="open" class="btn small">打开项目</button>
+        </div>
+        <div class="row">
+          <button id="import" class="btn small">导入 PNG</button>
+          <select id="import-fit" class="select" title="导入尺寸不匹配时的策略">
+            <option value="error">同尺寸</option>
+            <option value="crop">裁剪</option>
+            <option value="scale-nearest">整数倍放大</option>
+          </select>
+          <input id="import-file" type="file" accept="image/png" hidden />
+        </div>
+        <div class="row">
+          <input id="export-dir" class="text-input" placeholder="导出目录（留空=项目 exports）" />
+        </div>
+        <div class="row">
+          <button id="export" class="btn small">导出 PNG</button>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <div class="canvas-wrap">
+          <img id="canvas" alt="像素画布" draggable="false" />
+          <canvas id="preview"></canvas>
+        </div>
+        <p class="hint" id="hint">左键绘制 · 右键取色 · 快捷键 B/E/L/R/O/G</p>
+      </section>
+
+      <aside class="panel side">
+        <h2>图层</h2>
+        <div id="layers" class="list"></div>
+        <div class="row">
+          <button id="add-layer" class="btn small">＋图层</button>
+          <button id="remove-layer" class="btn small">－图层</button>
+        </div>
+        <h2>调色板</h2>
+        <div id="palette" class="swatches"></div>
+        <h2>计划</h2>
+        <div id="plan" class="plan"></div>
+        <h2>时间线</h2>
+        <div id="timeline" class="timeline"></div>
+      </aside>
+    </main>
+
+    <div id="toast" class="toast" hidden></div>
+    <script>
+      window.__PAS_TOKEN__ = '__PAS_TOKEN__'
+    </script>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

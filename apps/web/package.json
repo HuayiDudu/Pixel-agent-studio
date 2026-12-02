@@ -1,0 +1,8 @@
+{
+  "name": "@pas/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimal web canvas for Pixel Agent Studio (static, served by the core)",
+  "files": ["public"]
+}
