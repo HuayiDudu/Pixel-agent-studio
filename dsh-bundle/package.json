@@ -7,13 +7,16 @@
   "license": "MIT",
   "exports": {
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./skill": "./skill/index.js"
   },
   "files": [
     "cordis.patch.yml",
     "cordis.patch.yml.example",
     "locale/*.json",
     "icon.svg",
+    "skill",
+    "skills",
     "README.md"
   ],
   "dsh": {

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Pixel art studio",
-    "description": "Draws pixel art with 21 deterministic MCP tools and returns the canvas as PNG views. Documents exist only in the local core process: export with the required export_png directory (usually the agent workspace) or the drawing is lost on shutdown. Start the core with pnpm start after pnpm setup; only a local access token is stored on disk."
+    "description": "Draws pixel art with 21 deterministic MCP tools and returns the canvas as PNG views, with a bundled pixel-art skill covering the drawing workflow, craft, and error handling. Documents exist only in the local core process: export with the required export_png directory (usually the agent workspace) or the drawing is lost on shutdown. Start the core with pnpm start after pnpm setup; only a local access token is stored on disk."
   }
 }

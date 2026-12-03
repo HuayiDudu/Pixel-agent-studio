@@ -66,10 +66,19 @@ if (!existsSync(manifestFile)) {
 }
 
 // 3. bundle 资产
-for (const relative of ['locale/zh.json', 'locale/en.json', 'icon.svg', 'README.md']) {
+for (const relative of ['locale/zh.json', 'locale/en.json', 'icon.svg', 'README.md', 'skill/index.js', 'skills/pixel-art/SKILL.md']) {
   const file = path.join(bundleDir, relative)
   if (!existsSync(file) || statSync(file).size === 0) fail(`缺少 bundle 资产：dsh-bundle/${relative}`)
   else ok(`bundle 资产：dsh-bundle/${relative}`)
+}
+const skillFile = path.join(bundleDir, 'skills/pixel-art/SKILL.md')
+if (existsSync(skillFile)) {
+  const skill = readFileSync(skillFile, 'utf8')
+  const header = /^---\r?\n([\s\S]*?)\r?\n---/.exec(skill)?.[1] ?? ''
+  const name = /^name:\s*(\S+)/m.exec(header)?.[1]
+  const hasDescription = /^description:\s*\S/m.test(header)
+  if (name === 'pixel-art' && hasDescription) ok('技能 frontmatter：pixel-art + 描述')
+  else fail('技能 frontmatter 不完整', '需要 name: pixel-art 与 description')
 }
 for (const locale of ['zh', 'en']) {
   try {
@@ -91,6 +100,7 @@ if (existsSync(patchFile)) {
     [/url:\s*http:\/\/127\.0\.0\.1:\d+\/mcp/, '回环 MCP 地址'],
     [/Authorization:\s*'Bearer\s+\S+'/, 'Authorization 头'],
     [/failOnStartupError:\s*false/, 'failOnStartupError: false'],
+    [/id:\s*pas-skill[\s\S]*?name:\s*'@local\/pas-mcp\/skill'/, '技能提供方条目'],
   ]
   for (const [pattern, label] of checks) {
     if (pattern.test(patch)) ok(`patch ${label}`)

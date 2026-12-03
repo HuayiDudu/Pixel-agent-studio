@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "像素画工作室",
-    "description": "用 21 个确定性 MCP 工具绘制像素画，并把画布以 PNG 视图返回。文档只存在于本机核心进程的内存里：必须用 export_png 并指定导出目录（通常是 Agent 的工作区）才能保留画面，否则关闭核心即丢失。先运行 pnpm setup 再 pnpm start；磁盘上只保存本地访问 token。"
+    "description": "用 21 个确定性 MCP 工具绘制像素画，并把画布以 PNG 视图返回；附带 pixel-art 技能，说明绘画流程、技巧与错误码处置。文档只存在于本机核心进程的内存里：必须用 export_png 并指定导出目录（通常是 Agent 的工作区）才能保留画面，否则关闭核心即丢失。先运行 pnpm setup 再 pnpm start；磁盘上只保存本地访问 token。"
   }
 }

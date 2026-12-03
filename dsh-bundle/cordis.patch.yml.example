@@ -5,6 +5,10 @@
 #
 # 手动安装步骤见仓库根目录 README 的「接入 DeepSeek Harness」一节。
 - insert:
+    # 技能提供方：把 bundle 内的 pixel-art 技能注册进 DSH 技能目录。
+    # 只读本目录的文件，不启动任何进程，也不依赖核心是否在跑。
+    - id: pas-skill
+      name: '@local/pas-mcp/skill'
     - id: pas-mcp
       name: '@deepseek-ai/dsh-mcp-client'
       config:
