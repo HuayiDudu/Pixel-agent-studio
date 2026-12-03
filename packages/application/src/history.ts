@@ -18,7 +18,7 @@ import type {
  *   图层像素缓冲与当前文档**共享引用**，不复制。
  *
  * 由此得到一条明确语义：撤销结构性命令只恢复结构，不回滚后来发生的像素内容；
- * 像素内容由各自的像素命令负责撤销。这条投影规则写在 specs/m2-state-and-recovery.md。
+ * 像素内容由各自的像素命令负责撤销。这条投影规则写在 dev/docs/specs/m2-state-and-recovery.md。
  */
 
 export interface RegionChange {

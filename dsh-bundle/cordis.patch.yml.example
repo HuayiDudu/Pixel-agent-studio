@@ -1,7 +1,7 @@
-# 本地连接配置模板 —— 不要直接安装这个文件。
+# 连接配置模板：`pnpm setup` / `pnpm start` 用它生成本目录下的 cordis.patch.yml。
 #
-# `pnpm setup` 会读取数据目录里的 token 与端口，生成真正的 cordis.patch.yml。
-# 生成物含本机 Bearer token，已被 .gitignore 排除，不会进入版本库。
+# 生成物含本机 Bearer token，只用于本机；不要提交带 token 的版本（CI 会扫描拦截）。
+# 仓库提交的 cordis.patch.yml 是无凭据占位版，保证干净仓库可以直接安装 bundle。
 #
 # 手动安装步骤见仓库根目录 README 的「接入 DeepSeek Harness」一节。
 - insert:

@@ -37,12 +37,6 @@ export class EventLog {
     this.#byDocument.set(documentId, buffer)
   }
 
-  /** 最新序号（没有事件时为 0）。 */
-  latestSeq(documentId: string): number {
-    const buffer = this.#byDocument.get(documentId)
-    return buffer?.[buffer.length - 1]?.seq ?? 0
-  }
-
   read(documentId: string, afterSeq: number, limit: number): EventPage {
     const buffer = this.#byDocument.get(documentId) ?? []
     const oldest = buffer[0]?.seq

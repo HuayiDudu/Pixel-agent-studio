@@ -1,7 +1,8 @@
 import { readFile, stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import path from 'node:path'
-import { DomainError, isDomainError, type ActorIdentity, type MachineError } from '@pas/domain'
+import { DomainError, type ActorIdentity, type MachineError } from '@pas/domain'
+import { normalizeError } from '@pas/protocol'
 import { decodePng, pixelsToRgbaBase64, renderView } from '@pas/projection'
 import { createMcpHttpHandler } from '@pas/mcp-server'
 import type { CoreConfig } from './config.ts'
@@ -19,14 +20,6 @@ import type { DocumentManager } from './documents.ts'
  */
 
 const USER: ActorIdentity = { kind: 'user', id: 'web-ui' }
-
-function toMachineError(error: unknown): MachineError {
-  if (isDomainError(error)) return error.toMachineError()
-  if (error instanceof Error) {
-    return { code: 'INTERNAL_ERROR', message: error.message.slice(0, 512), retryable: false }
-  }
-  return { code: 'INTERNAL_ERROR', message: '未知错误', retryable: false }
-}
 
 function statusFor(error: MachineError): number {
   switch (error.code) {
@@ -134,7 +127,7 @@ export function createCoreServer(manager: DocumentManager, config: CoreConfig): 
 
   return createServer((req, res) => {
     void route(req, res).catch((error: unknown) => {
-      const machine = toMachineError(error)
+      const machine = normalizeError(error)
       sendJson(res, statusFor(machine), { error: machine })
     })
   })

@@ -74,24 +74,19 @@ export interface DocumentService {
    */
   submit(command: string, envelope: CommandEnvelope<unknown>, actor: ActorIdentity): Promise<CommandResult>
   create(request: CreateDocumentRequest): Promise<CreatedDocument>
-  /** 注册已存在的文档（测试或外部组合根使用）。 */
-  open(document: DocumentState): DocumentSession
   session(documentId: string): DocumentSession
   has(documentId: string): boolean
   close(documentId: string): Promise<void>
   /** 计划：替换/更新当前计划，并清除任务中止标记。 */
   updatePlan(documentId: string, input: PlanUpdateInput, actor: ActorIdentity): Plan
   currentPlan(documentId: string): Plan | null
-  /** 任务：开始 / 中止（after-current 语义）/ 完成。 */
-  startTask(documentId: string, taskId: string): TaskState
+  /** 任务：中止（after-current 语义）。 */
   cancelTask(documentId: string, taskId: string, mode: 'after-current' | 'rollback-current'): TaskState
-  completeTask(documentId: string): TaskState | null
   currentTask(documentId: string): TaskState | null
   /** 推进编辑权空闲倒计时（L1 定时调用），返回产生的租约变化。 */
   tick(now?: number): readonly LeaseChange[]
   /** 读取增量事件（get_events 的数据源）。 */
   events(documentId: string, afterSeq: number, limit: number): EventPage
-  latestEventSeq(documentId: string): number
   readonly leases: LeaseManagerImpl
   readonly documents: readonly string[]
 }
@@ -561,12 +556,6 @@ export function createDocumentService(options: DocumentServiceOptions = {}): Doc
       return { documentId, revision: session.revision, width: document.width, height: document.height }
     },
 
-    open(document: DocumentState): DocumentSession {
-      const session = new DocumentSession(document)
-      sessions.set(document.id, session)
-      return session
-    },
-
     session(documentId: string): DocumentSession {
       return requireSession(documentId)
     },
@@ -596,10 +585,6 @@ export function createDocumentService(options: DocumentServiceOptions = {}): Doc
       return log.read(documentId, afterSeq, limit)
     },
 
-    latestEventSeq(documentId: string): number {
-      return log.latestSeq(documentId)
-    },
-
     updatePlan(documentId: string, input: PlanUpdateInput, _actor: ActorIdentity): Plan {
       const session = requireSession(documentId)
       const plan = plans.upsert(documentId, input)
@@ -620,13 +605,6 @@ export function createDocumentService(options: DocumentServiceOptions = {}): Doc
 
     currentPlan(documentId: string): Plan | null {
       return plans.current(documentId)
-    },
-
-    startTask(documentId: string, taskId: string): TaskState {
-      requireSession(documentId)
-      const task = tasks.start(documentId, taskId, clock.now())
-      publish({ type: 'task.updated', documentId, taskId: task.taskId, status: task.status, completedCommands: 0 })
-      return task
     },
 
     cancelTask(documentId: string, taskId: string, mode: 'after-current' | 'rollback-current'): TaskState {
@@ -653,20 +631,6 @@ export function createDocumentService(options: DocumentServiceOptions = {}): Doc
         })
       }
       return task!
-    },
-
-    completeTask(documentId: string): TaskState | null {
-      const task = tasks.finish(documentId, 'completed')
-      if (task !== null) {
-        publish({
-          type: 'task.updated',
-          documentId,
-          taskId: task.taskId,
-          status: task.status,
-          completedCommands: task.completedCommands,
-        })
-      }
-      return task
     },
 
     currentTask(documentId: string): TaskState | null {

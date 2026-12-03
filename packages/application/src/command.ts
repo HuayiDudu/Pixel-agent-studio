@@ -5,7 +5,7 @@ import type { Bounds, MachineError, Revision } from '@pas/domain'
  *
  * 领域层只认识文档、图层、选区这些值对象；它不知道 operationId、版本号、
  * 编辑权。把这两个类型放在 application，正是为了阻止领域层"顺手"处理
- * 幂等与版本这类状态问题（见 specs/responsibility-and-errors.md §3 第 1 条）。
+ * 幂等与版本这类状态问题（见 dev/docs/specs/responsibility-and-errors.md §3 第 1 条）。
  */
 export type OperationId = string
 

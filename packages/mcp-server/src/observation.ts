@@ -115,14 +115,11 @@ export class ObservationService {
       views.push(view)
     }
 
+    const lease = this.#service.leases.current(request.documentId)
     const tree = buildPerceptionTree(document, {
       ...(request.treeDepth === undefined ? {} : { depth: request.treeDepth }),
       ...(request.includeEditorTree === undefined ? {} : { includeEditor: request.includeEditorTree }),
-      lease: {
-        holder: this.#service.leases.current(request.documentId).holder,
-        state: this.#service.leases.current(request.documentId).state,
-        generation: this.#service.leases.current(request.documentId).generation,
-      },
+      lease: { holder: lease.holder, state: lease.state, generation: lease.generation },
     })
 
     const structured: Record<string, unknown> = {

@@ -14,6 +14,7 @@ import {
   commandResultSchema,
   getTool,
   isResourceUri,
+  machineError,
   normalizeError,
   viewResourceUri,
   writeTools,
@@ -138,6 +139,14 @@ describe('协议常量与错误语义', () => {
   it('普通异常转 INTERNAL_ERROR', () => {
     assert.equal(normalizeError(new Error('boom')).code, 'INTERNAL_ERROR')
     assert.equal(normalizeError('string').code, 'INTERNAL_ERROR')
+  })
+
+  it('已是 MachineError 时原样透传，不降级成 INTERNAL_ERROR', () => {
+    const lease = machineError('LEASE_HELD', '用户正在编辑', { holder: 'user', retryAfterMs: 1200 })
+    const error = normalizeError(lease)
+    assert.equal(error.code, 'LEASE_HELD')
+    assert.equal(error.retryable, true)
+    assert.equal(error.details?.holder, 'user')
   })
 })
 

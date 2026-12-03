@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Connects the local Pixel Agent Studio core so the agent can draw pixel art and observe it as PNG views",
+  "license": "MIT",
   "exports": {
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"

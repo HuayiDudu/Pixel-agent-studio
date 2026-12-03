@@ -1,4 +1,4 @@
-import { cloneDocument, type DocumentState, type Revision } from '@pas/domain'
+import { type DocumentState, type Revision } from '@pas/domain'
 import { CommandHistory, type CommandHistoryOptions, type HistoryEntry } from './history.ts'
 import { IdempotencyTable, IDEMPOTENCY_LIMIT } from './idempotency.ts'
 
@@ -42,14 +42,6 @@ export class DocumentSession {
     return this.#document.revision
   }
 
-  get revisionValue(): DocumentState['revision'] {
-    return this.#document.revision
-  }
-
-  get seq(): number {
-    return this.#seq
-  }
-
   get history(): CommandHistory {
     return this.#history
   }
@@ -76,16 +68,6 @@ export class DocumentSession {
     }
     this.#document = next
     return this.#document
-  }
-
-  /** 供恢复流程直接替换文档（revision 由调用方校验）。 */
-  replace(document: DocumentState): void {
-    this.#document = document
-  }
-
-  /** 深拷贝快照：观察、导出与测试拿到后不会被子命令改写（ARC-04）。 */
-  snapshot(): DocumentState {
-    return cloneDocument(this.#document)
   }
 
   rememberHistory(entry: HistoryEntry): void {

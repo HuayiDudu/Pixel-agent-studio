@@ -4,26 +4,40 @@
   "private": true,
   "type": "module",
   "description": "Pixel Agent Studio (PAS): headless pixel-art core + MCP tool surface + optional web UI",
+  "license": "MIT",
   "packageManager": "pnpm@11.28.5",
   "engines": {
     "node": ">=22.18"
   },
+  "files": [
+    "apps/core/src",
+    "apps/web/public",
+    "packages/*/src",
+    "tools/start.ts",
+    "tools/setup.ts",
+    "tools/ts-resolve.mjs",
+    "tools/doctor.mjs",
+    "dsh-bundle",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
-    "check": "pnpm run check:deps && pnpm run check:types",
-    "check:deps": "node tools/check-deps.mjs",
-    "check:types": "node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
-    "test": "node tools/run-tests.mjs",
-    "test:snapshot": "node tools/run-tests.mjs --update",
+    "prepare": "node --import ./tools/ts-resolve.mjs tools/setup.ts --quiet",
     "setup": "node --import ./tools/ts-resolve.mjs tools/setup.ts",
     "start": "node --import ./tools/ts-resolve.mjs tools/start.ts",
-    "demo": "node --import ./tools/ts-resolve.mjs tools/demo-scene.ts",
-    "demo:m2": "node --import ./tools/ts-resolve.mjs tools/demo-m2.ts",
-    "smoke:mcp": "node tools/smoke-mcp-http.mjs"
+    "doctor": "node tools/doctor.mjs",
+    "check": "node dev/scripts/check-deps.mjs && node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+    "check:deps": "node dev/scripts/check-deps.mjs",
+    "check:types": "node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+    "test": "node dev/scripts/run-tests.mjs",
+    "test:snapshot": "node dev/scripts/run-tests.mjs --update",
+    "demo": "node --import ./tools/ts-resolve.mjs dev/scripts/demo-scene.ts",
+    "demo:m2": "node --import ./tools/ts-resolve.mjs dev/scripts/demo-m2.ts",
+    "smoke:mcp": "node dev/scripts/smoke-mcp-http.mjs"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/node": "^22.10.0",
-    "typescript": "^5.7.0",
-    "zod": "^3.24.0",
-    "zod-to-json-schema": "^3.24.0"
+    "typescript": "^5.7.0"
   }
 }

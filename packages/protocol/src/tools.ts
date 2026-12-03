@@ -15,7 +15,7 @@ import { PROTOCOL_VERSION } from './version.ts'
 export type ToolKind = 'read' | 'write' | 'session'
 
 /**
- * 分层约定（见 specs/responsibility-and-errors.md）：
+ * 分层约定（见 dev/docs/specs/responsibility-and-errors.md）：
  * 协议 Schema 只校验"结构"，即类型、枚举、必填、整数性、字符串长度这类格式约束；
  * 一切"容量"判断（尺寸、图层数、笔尖大小、批量条数、等待时长）都由领域层/应用层执行，
  * 以便返回语义正确的错误码（LIMIT_EXCEEDED），而不是把业务规则塞进 Schema。

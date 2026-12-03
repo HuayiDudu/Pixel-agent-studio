@@ -25,8 +25,21 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Dependency rules and type check
-        run: pnpm check
+      - name: Secret scan
+        run: |
+          if git grep --cached -I -n -E 'pas-[0-9a-f]{36}'; then
+            echo "::error::提交内容里出现本机 token；请恢复 dsh-bundle/cordis.patch.yml 的占位版本"
+            exit 1
+          fi
 
+      - name: Type check
+        run: pnpm check:types
+
+      # dev/ 是本地开发目录，不随仓库分发：测试直接用 node --test 跑，不依赖 dev/scripts。
       - name: Tests
-        run: pnpm test
+        run: >
+          node --import ./tools/ts-resolve.mjs --test --test-isolation=none
+          packages/*/test/*.test.ts apps/*/test/*.test.ts
+
+      - name: Delivery check
+        run: pnpm doctor

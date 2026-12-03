@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
@@ -101,11 +100,6 @@ export function createPasMcpServer(
   return { server, dispatcher, observation }
 }
 
-export interface HttpHandlerOptions extends McpServerOptions {
-  /** 传入时为有状态模式；默认无状态（每个请求一个 server 实例）。 */
-  readonly sessionful?: boolean
-}
-
 async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = []
   for await (const chunk of req) {
@@ -125,7 +119,7 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
  */
 export function createMcpHttpHandler(
   service: DocumentService,
-  options: HttpHandlerOptions = {},
+  options: McpServerOptions = {},
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   // 运行时只创建一次：视图缓存与工具分发必须跨请求共享。
   const runtime = createMcpRuntime(service, options)
@@ -145,7 +139,6 @@ export function createMcpHttpHandler(
     }
     const pas = createPasMcpServer(service, options, runtime)
     const transport = new StreamableHTTPServerTransport({
-      sessionIdGenerator: options.sessionful ? () => randomUUID() : undefined,
       enableJsonResponse: true,
     })
     res.on('close', () => {

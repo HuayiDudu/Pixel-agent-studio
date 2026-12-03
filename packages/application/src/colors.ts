@@ -14,7 +14,7 @@ export type ColorInput = Rgba | string
  * 把 wire 颜色转成规范化像素值。
  *
  * 协议层只校验"是对象还是字符串"这种结构，具体数值范围与解析在应用层完成，
- * 失败统一 INVALID_ARGUMENT（错误归属见 specs/responsibility-and-errors.md §2）。
+ * 失败统一 INVALID_ARGUMENT（错误归属见 dev/docs/specs/responsibility-and-errors.md §2）。
  */
 export function resolveColor(input: ColorInput | undefined, field = 'color'): Pixel {
   if (input === undefined) {

@@ -1,6 +1,6 @@
 /**
  * 稳定错误码。定义在 domain 层，protocol 层只做协议映射与再导出，
- * 这样 kernel 可以返回强类型错误而不依赖 protocol（依赖方向见 specs/dependency-rules.md）。
+ * 这样 kernel 可以返回强类型错误而不依赖 protocol（依赖方向见 dev/docs/specs/dependency-rules.md）。
  */
 export const ERROR_CODES = [
   'INVALID_ARGUMENT',

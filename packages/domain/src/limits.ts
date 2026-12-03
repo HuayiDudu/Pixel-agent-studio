@@ -1,7 +1,7 @@
 /**
  * 容量与长度的唯一事实源。
  *
- * 规则（见 specs/responsibility-and-errors.md R2）：
+ * 规则（见 dev/docs/specs/responsibility-and-errors.md R2）：
  * - 协议 Schema 不写这些数字，只做类型/结构校验；
  * - 应用层用这里的常量做"业务容量"判断，返回 LIMIT_EXCEEDED；
  * - 领域层在自己职责内（尺寸、图层数、调色板）直接使用同一组常量。

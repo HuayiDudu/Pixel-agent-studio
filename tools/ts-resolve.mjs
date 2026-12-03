@@ -15,7 +15,6 @@ const packages = {
   '@pas/application': 'application',
   '@pas/projection': 'projection',
   '@pas/mcp-server': 'mcp-server',
-  '@pas/core': 'apps/core',
   '@pas/protocol': 'protocol',
 }
 

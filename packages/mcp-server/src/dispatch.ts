@@ -1,12 +1,6 @@
-import {
-  DomainError,
-  isDomainError,
-  type ActorIdentity,
-  type Revision,
-} from '@pas/domain'
+import { DomainError, type ActorIdentity, type Revision } from '@pas/domain'
 import { resolveColor, type ColorInput, type DocumentService, type PlanStepStatus } from '@pas/application'
-import { getTool, LIMITS, PROTOCOL_VERSION, type MachineError } from '@pas/protocol'
-import { ZodError } from 'zod'
+import { getTool, LIMITS, normalizeError, PROTOCOL_VERSION } from '@pas/protocol'
 import { decodePng, pixelsToRgbaBase64 } from '@pas/projection'
 import { ObservationService, type ObservationRequest } from './observation.ts'
 import type { McpServerOptions } from './types.ts'
@@ -28,24 +22,8 @@ export interface ToolCallOutcome {
   readonly isError: boolean
 }
 
-function toMachineError(error: unknown): MachineError {
-  if (isDomainError(error)) return error.toMachineError()
-  if (error instanceof ZodError) {
-    return {
-      code: 'INVALID_ARGUMENT',
-      message: '参数校验失败',
-      retryable: false,
-      details: { issues: error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })) },
-    }
-  }
-  if (error instanceof Error) {
-    return { code: 'INTERNAL_ERROR', message: error.message.slice(0, 512), retryable: false }
-  }
-  return { code: 'INTERNAL_ERROR', message: '未知错误', retryable: false }
-}
-
 function failure(error: unknown): ToolCallOutcome {
-  const machine = toMachineError(error)
+  const machine = normalizeError(error)
   return {
     structured: { error: machine },
     content: [{ type: 'text', text: JSON.stringify(machine) }],
@@ -98,12 +76,20 @@ export class ToolDispatcher {
     if (!tool) {
       return failure(new DomainError('INVALID_ARGUMENT', `未知工具：${name}`))
     }
-    let args: Record<string, unknown>
-    try {
-      args = tool.input.parse(rawArgs ?? {}) as Record<string, unknown>
-    } catch (error) {
-      return failure(error)
+    const parsed = tool.input.safeParse(rawArgs ?? {})
+    if (!parsed.success) {
+      // 不用 instanceof ZodError：pnpm 的严格布局下 protocol 与边界可能各有一份 zod，
+      // 跨实例的 instanceof 会失效，错误就会被误报成 INTERNAL_ERROR。
+      return failure(
+        new DomainError('INVALID_ARGUMENT', '参数校验失败', {
+          issues: parsed.error.issues.map((issue) => ({
+            path: issue.path.join('.'),
+            message: issue.message,
+          })),
+        }),
+      )
     }
+    const args = parsed.data as Record<string, unknown>
     try {
       return await this.#dispatch(name, args, actor)
     } catch (error) {

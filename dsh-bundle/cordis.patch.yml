@@ -1,0 +1,25 @@
+# 连接配置模板：`pnpm setup` / `pnpm start` 用它生成本目录下的 cordis.patch.yml。
+#
+# 生成物含本机 Bearer token，只用于本机；不要提交带 token 的版本（CI 会扫描拦截）。
+# 仓库提交的 cordis.patch.yml 是无凭据占位版，保证干净仓库可以直接安装 bundle。
+#
+# 手动安装步骤见仓库根目录 README 的「接入 DeepSeek Harness」一节。
+- insert:
+    # 技能提供方：把 bundle 内的 pixel-art 技能注册进 DSH 技能目录。
+    # 只读本目录的文件，不启动任何进程，也不依赖核心是否在跑。
+    - id: pas-skill
+      name: '@local/pas-mcp/skill'
+    - id: pas-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: pixel
+        transport: streamable-http
+        url: http://127.0.0.1:38127/mcp
+        headers:
+          Authorization: 'Bearer __PAS_TOKEN__'
+        # 核心没启动时不要让整条插件行激活失败：DSH 正常启动，核心起来后自动重连。
+        failOnStartupError: false
+        startupTimeoutMs: 10000
+        toolCallTimeoutMs: 60000
+        reconnect:
+          enabled: true

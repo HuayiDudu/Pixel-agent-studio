@@ -8,18 +8,35 @@ importers:
 
   .:
     devDependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(zod@3.25.76)
       '@types/node':
         specifier: ^22.10.0
         version: 22.20.7
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
-      zod:
-        specifier: ^3.24.0
-        version: 3.25.76
-      zod-to-json-schema:
-        specifier: ^3.24.0
-        version: 3.25.2(zod@3.25.76)
+
+  apps/core:
+    dependencies:
+      '@pas/application':
+        specifier: workspace:*
+        version: link:../../packages/application
+      '@pas/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@pas/mcp-server':
+        specifier: workspace:*
+        version: link:../../packages/mcp-server
+      '@pas/projection':
+        specifier: workspace:*
+        version: link:../../packages/projection
+      '@pas/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+
+  apps/web: {}
 
   packages/application:
     dependencies:
@@ -73,6 +90,9 @@ importers:
       zod:
         specifier: ^3.24.0
         version: 3.25.76
+      zod-to-json-schema:
+        specifier: ^3.24.0
+        version: 3.25.2(zod@3.25.76)
 
 packages:
 

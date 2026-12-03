@@ -6,9 +6,10 @@ import { mcpUrl, type CoreConfig } from './config.ts'
 /**
  * DSH bundle 连接配置的生成（组合根的一部分）。
  *
- * 仓库只提交模板 `dsh-bundle/cordis.patch.yml.example`；真正的补丁含 token，
- * 由 `pnpm setup` 在本地生成并被 .gitignore 排除。这样：
- * - 公开仓库里没有凭据；
+ * 仓库提交的 `dsh-bundle/cordis.patch.yml` 是**无凭据占位版**，保证干净仓库
+ * 可以直接安装 bundle。`pnpm install`（prepare）、`pnpm setup` 与 `pnpm start`
+ * 都会用本机 token/端口覆盖它；这些本地修改不应提交回仓库。
+ * - 公开仓库里没有凭据（CI 会扫描 `pas-<36 hex>` 形态的 token）；
  * - token/端口变化后重新运行 setup 即可，不需要手改 YAML；
  * - 内容不变时不重写文件，避免 mtime 抖动导致插件无谓重载。
  */
