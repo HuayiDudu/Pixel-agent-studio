@@ -5,6 +5,17 @@
   "type": "module",
   "description": "Connects the local Pixel Agent Studio core so the agent can draw pixel art and observe it as PNG views",
   "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "mcp",
+    "pixel-art"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HuayiDudu/Pixel-agent-studio.git",
+    "directory": "dsh-bundle"
+  },
   "exports": {
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",

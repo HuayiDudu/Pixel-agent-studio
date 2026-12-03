@@ -5,6 +5,22 @@
   "type": "module",
   "description": "Pixel Agent Studio (PAS): headless pixel-art core + MCP tool surface + optional web UI",
   "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "pixel-art",
+    "pixel-art-editor",
+    "mcp",
+    "ai-agent"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HuayiDudu/Pixel-agent-studio.git"
+  },
+  "homepage": "https://github.com/HuayiDudu/Pixel-agent-studio#readme",
+  "bugs": {
+    "url": "https://github.com/HuayiDudu/Pixel-agent-studio/issues"
+  },
   "packageManager": "pnpm@11.28.5",
   "engines": {
     "node": ">=22.18"

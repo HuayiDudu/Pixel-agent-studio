@@ -1,8 +1,25 @@
 # Pixel Agent Studio（PAS）
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%E2%89%A522.18-339933)](package.json)
+[![DSH plugin](https://img.shields.io/badge/DSH-plugin-4D6BFE)](https://github.com/deepseek-ai/deepseek-harness)
+[![MCP tools](https://img.shields.io/badge/MCP-21%20tools-6E56CF)](packages/protocol/src/tools.ts)
+
 面向 AI Agent 的本机像素画工具：**无头内存内核 + MCP 工具面 + 可选 Web 画布 + DeepSeek Harness 插件**。Agent 用确定性命令画画，人在同一份文档上观察、接管、修改和撤销。
 
 > **本版本不持久化文档**：画作只存在于核心进程的内存里，进程结束即丢失；保留画面的唯一方式是调用 `export_png` 并指定导出目录（通常是 Agent 的工作区）。
+
+## 目录
+
+- [能力](#能力)
+- [快速开始](#快速开始)
+- [安装为 DSH 插件](#安装为-dsh-插件)
+- [内置技能](#内置技能)
+- [输入输出与内存语义](#输入输出与内存语义)
+- [安全边界](#安全边界)
+- [已知限制](#已知限制)
+- [开发](#开发)
+- [贡献与许可](#贡献与许可)
 
 ## 能力
 
@@ -44,18 +61,34 @@ Web:     http://127.0.0.1:38127/?token=…
 >
 > 如果从受限沙箱启动，平台配置目录可能不可写（`EPERM`）：改用 `pnpm start -- --data-dir ./.pas-data --port 38127`，该目录已被 gitignore，且只存放 token。
 
-## 接入 DeepSeek Harness
+## 安装为 DSH 插件
+
+`dsh-bundle/` 是一个标准的 DSH 组合包：`package.json` 声明 `dsh.bundle.patch`，补丁插入 `@deepseek-ai/dsh-mcp-client` 与内置技能提供方。仓库已打成 `dsh-plugin` 主题，供市场与目录检索。
+
+**源码安装（当前可用）**
 
 1. `pnpm install` 与 `pnpm start` 已让 `dsh-bundle/cordis.patch.yml` 的地址和 token 与核心一致。
 2. 在 DSH 的 **Plugins → Add plugin** 选择本仓库的 `dsh-bundle/` 目录（或 `plugin_manager` 的 `install_bundle`，target 为该目录的绝对路径）。
 3. 新会话里确认出现 21 个 `mcp__pixel__*` 工具；`pixel` 会同时作为 MCP 资源服务器出现，技能目录里应出现 `pixel-art`。
 4. 之后每次只需 `pnpm start`（先启动核心；DSH 侧会自动重连，核心后启动也能恢复）。
 
+**市场安装（待收录）**
+
+已按 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 的格式准备条目，指向本仓库的 `dsh-bundle/` 子目录；收录后可在 dsh-market 的 **Plugins → Discover** 中搜索 `pixel art` / `pixel-art` 安装。收录前请使用上面的源码安装。
+
 换端口或配置目录时，用同样的参数启动即可（补丁会自动同步，但**已运行的 DSH 需要重启**才会读取新配置）：
 
 ```bash
-pnpm start -- --data-dir D:\pas-config --port 38200
+pnpm start -- --data-dir <数据目录> --port 38200
 ```
+
+## 内置技能
+
+`pixel-art` 技能随 bundle 注册进 DSH 技能目录，模型画像素画时按需加载，内容覆盖：插件事实、七步绘画流程、像素画手艺与工具陷阱、14 个错误码的处置。
+
+- 正文是唯一事实源：`dsh-bundle/skills/pixel-art/SKILL.md`（frontmatter 提供名称与描述）。
+- 注册方式：`dsh-bundle/skill/index.js` 用 `ctx.skills.registerProvider` 注册，不起进程、不写盘。
+- 契约漂移由 `apps/core/test/skill.test.ts` 拦截：新增工具或改错误码而没更新技能，测试会失败。
 
 ## 输入输出与内存语义
 
@@ -94,7 +127,7 @@ pnpm start -- --data-dir D:\pas-config --port 38200
 | `import_png` | 只接受内存缓存里的资源 URI | Agent 不直接读本地文件；外部 PNG 走 Web 上传 |
 | `cancel_task` | `rollback-current` 返回 `INVALID_ARGUMENT` | 当前提交是同步原子命令，没有可回滚的在途命令 |
 | 浏览器渲染验证 | 未做自动化 | 本机无浏览器自动化；页面资源与 REST/MCP 已通过 HTTP 实测 |
-| DSH 插件分发 | 本地目录 bundle | 未发布 npm 包；token 需要在本机生成，因此不支持纯配置的一键安装 |
+| DSH 插件分发 | 仓库内 `dsh-bundle/` 子目录 | 未发布 npm 包；安装后仍需在仓库里跑 `pnpm setup`/`pnpm start` 生成本机 token 并启动核心 |
 
 ## 开发
 
@@ -108,6 +141,11 @@ pnpm doctor      # 交付完整性自检（只依赖仓库内文件，CI 也会�
 
 CI 只执行类型检查、`node --test` 与交付自检，不依赖 `dev/`。
 
-## License
+## 贡献与许可
 
-[MIT](LICENSE)
+欢迎提 Issue 与 PR。两点约定：
+
+- 运行时代码与插件交付面（`apps/`、`packages/`、`tools/start.ts`、`tools/setup.ts`、`tools/doctor.mjs`、`dsh-bundle/`）随仓库分发；开发文档、规格与开发脚本只在维护者本机保留，不随仓库分发。
+- 工具契约以 `packages/protocol/src/tools.ts` 与 `packages/protocol/test/__snapshots__/tools.v1.json` 为准；改契约要同步快照、README 与内置技能。
+
+本项目使用 [MIT License](LICENSE)。
