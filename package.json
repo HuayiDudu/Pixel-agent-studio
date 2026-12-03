@@ -33,7 +33,7 @@
     "tools/setup.ts",
     "tools/ts-resolve.mjs",
     "tools/doctor.mjs",
-    "dsh-bundle",
+    "plugins/pas-mcp",
     "README.md",
     "LICENSE"
   ],

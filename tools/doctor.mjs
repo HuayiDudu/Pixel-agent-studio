@@ -45,31 +45,31 @@ if (major > 22 || (major === 22 && minor >= 18)) ok(`Node ${process.versions.nod
 else fail('Node 版本过低', `需要 >= 22.18，当前 ${process.versions.node}`)
 
 // 2. bundle 清单
-const bundleDir = path.join(root, 'dsh-bundle')
+const bundleDir = path.join(root, 'plugins/pas-mcp')
 const manifestFile = path.join(bundleDir, 'package.json')
 if (!existsSync(manifestFile)) {
-  fail('缺少 dsh-bundle/package.json')
+  fail('缺少 plugins/pas-mcp/package.json')
 } else {
   const manifest = readJson(manifestFile)
   const declared = manifest?.dsh?.bundle?.patch
   if (typeof declared !== 'string') {
-    fail('dsh-bundle/package.json 缺少 dsh.bundle.patch')
+    fail('plugins/pas-mcp/package.json 缺少 dsh.bundle.patch')
   } else {
     const patchFile = path.resolve(bundleDir, declared)
     if (existsSync(patchFile)) ok(`bundle patch 存在：${path.relative(root, patchFile)}`)
     else fail('bundle patch 指向的文件不存在', declared)
   }
   for (const field of ['name', 'version', 'description']) {
-    if (typeof manifest[field] === 'string' && manifest[field].length > 0) ok(`dsh-bundle/package.json 有 ${field}`)
-    else fail(`dsh-bundle/package.json 缺少 ${field}`)
+    if (typeof manifest[field] === 'string' && manifest[field].length > 0) ok(`plugins/pas-mcp/package.json 有 ${field}`)
+    else fail(`plugins/pas-mcp/package.json 缺少 ${field}`)
   }
 }
 
 // 3. bundle 资产
 for (const relative of ['locale/zh.json', 'locale/en.json', 'icon.svg', 'README.md', 'skill/index.js', 'skills/pixel-art/SKILL.md']) {
   const file = path.join(bundleDir, relative)
-  if (!existsSync(file) || statSync(file).size === 0) fail(`缺少 bundle 资产：dsh-bundle/${relative}`)
-  else ok(`bundle 资产：dsh-bundle/${relative}`)
+  if (!existsSync(file) || statSync(file).size === 0) fail(`缺少 bundle 资产：plugins/pas-mcp/${relative}`)
+  else ok(`bundle 资产：plugins/pas-mcp/${relative}`)
 }
 const skillFile = path.join(bundleDir, 'skills/pixel-art/SKILL.md')
 if (existsSync(skillFile)) {

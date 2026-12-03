@@ -6,7 +6,7 @@ import { mcpUrl, type CoreConfig } from './config.ts'
 /**
  * DSH bundle 连接配置的生成（组合根的一部分）。
  *
- * 仓库提交的 `dsh-bundle/cordis.patch.yml` 是**无凭据占位版**，保证干净仓库
+ * 仓库提交的 `plugins/pas-mcp/cordis.patch.yml` 是**无凭据占位版**，保证干净仓库
  * 可以直接安装 bundle。`pnpm install`（prepare）、`pnpm setup` 与 `pnpm start`
  * 都会用本机 token/端口覆盖它；这些本地修改不应提交回仓库。
  * - 公开仓库里没有凭据（CI 会扫描 `pas-<36 hex>` 形态的 token）；
@@ -14,7 +14,7 @@ import { mcpUrl, type CoreConfig } from './config.ts'
  * - 内容不变时不重写文件，避免 mtime 抖动导致插件无谓重载。
  */
 
-export const BUNDLE_DIR = fileURLToPath(new URL('../../../dsh-bundle/', import.meta.url))
+export const BUNDLE_DIR = fileURLToPath(new URL('../../../plugins/pas-mcp/', import.meta.url))
 export const TEMPLATE_FILE = path.join(BUNDLE_DIR, 'cordis.patch.yml.example')
 export const PATCH_FILE = path.join(BUNDLE_DIR, 'cordis.patch.yml')
 

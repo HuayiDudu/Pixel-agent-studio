@@ -8,11 +8,11 @@
 
 ```bash
 # 在仓库根目录
-pnpm install     # 同时生成 dsh-bundle/cordis.patch.yml 的本机连接配置
+pnpm install     # 同时生成 plugins/pas-mcp/cordis.patch.yml 的本机连接配置
 pnpm start       # 启动核心；日志打印 MCP 地址与 Web 画布
 ```
 
-然后在 DSH 里 **Plugins → Add plugin** 选择本目录（或 `plugin_manager install_bundle`，target 为 `dsh-bundle` 的绝对路径）。新会话应出现 `mcp__pixel__*` 工具，`pixel` 也会作为 MCP 资源服务器出现。
+然后在 DSH 里 **Plugins → Add plugin** 选择本目录（或 `plugin_manager install_bundle`，target 为本目录的绝对路径）。新会话应出现 `mcp__pixel__*` 工具，`pixel` 也会作为 MCP 资源服务器出现。
 
 ## 连接配置
 

@@ -30,7 +30,7 @@ whenToUse: 用户提到像素画、sprite、像素图标、像素风场景或角
 启动与接入（用户环境侧，Agent 不必执行）：
 
 ```bash
-pnpm install    # 生成 dsh-bundle/cordis.patch.yml（含本机 token）
+pnpm install    # 生成 plugins/pas-mcp/cordis.patch.yml（含本机 token）
 pnpm start      # 启动核心，日志打印 MCP 地址与 Web 画布地址
 ```
 

@@ -1,7 +1,7 @@
 /**
  * 生成本地 DSH bundle 连接配置。
  *
- * 仓库里的 `dsh-bundle/cordis.patch.yml` 是一份无凭据的占位配置，保证干净仓库
+ * 仓库里的 `plugins/pas-mcp/cordis.patch.yml` 是一份无凭据的占位配置，保证干净仓库
  * 可以直接安装 bundle；本脚本把当前数据目录里的 token、端口与 MCP 地址写进去。
  * 生成物只影响工作区，不改变已提交的占位版本。
  *

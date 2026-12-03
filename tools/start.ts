@@ -1,7 +1,7 @@
 /**
  * 推荐入口：`pnpm start [-- --data-dir <dir>] [--port <port>]`
  *
- * 先用同一份配置把 `dsh-bundle/cordis.patch.yml` 同步到当前 token/端口，再启动核心。
+ * 先用同一份配置把 `plugins/pas-mcp/cordis.patch.yml` 同步到当前 token/端口，再启动核心。
  * 这样不会出现「核心用的 token 和 DSH 插件里的 token 不一致」的 401 陷阱。
  */
 import { writeBundlePatch } from '../apps/core/src/bundle.ts'
@@ -10,7 +10,7 @@ import { runCore } from '../apps/core/src/main.ts'
 
 const config = parseConfig()
 
-// 补丁同步是便利功能：即使 dsh-bundle 目录被删掉，核心也应该能独立启动。
+// 补丁同步是便利功能：即使插件目录被删掉，核心也应该能独立启动。
 try {
   const patch = writeBundlePatch(config)
   if (patch.changed) {

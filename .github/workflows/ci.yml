@@ -28,7 +28,7 @@ jobs:
       - name: Secret scan
         run: |
           if git grep --cached -I -n -E 'pas-[0-9a-f]{36}'; then
-            echo "::error::提交内容里出现本机 token；请恢复 dsh-bundle/cordis.patch.yml 的占位版本"
+            echo "::error::提交内容里出现本机 token；请恢复 plugins/pas-mcp/cordis.patch.yml 的占位版本"
             exit 1
           fi
 

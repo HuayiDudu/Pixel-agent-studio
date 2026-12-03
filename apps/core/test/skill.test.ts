@@ -14,7 +14,7 @@ import { TOOLS } from '@pas/protocol'
  * 钉在协议契约上，让漂移变成一条失败的测试，而不是上线后才发现的空描述。
  */
 
-const BUNDLE_DIR = fileURLToPath(new URL('../../../dsh-bundle/', import.meta.url))
+const BUNDLE_DIR = fileURLToPath(new URL('../../../plugins/pas-mcp/', import.meta.url))
 const SKILL_FILE = path.join(BUNDLE_DIR, 'skills/pixel-art/SKILL.md')
 const PROVIDER_FILE = path.join(BUNDLE_DIR, 'skill/index.js')
 
